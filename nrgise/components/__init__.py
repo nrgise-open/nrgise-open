@@ -1,4 +1,5 @@
 # Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from nrgise.components.capabilities import (
     ContributesToPowerBalanceMixin,
     ControllableMixin,
@@ -22,6 +23,7 @@ from nrgise.components.storage import (
     StorageWrapperABC,
     ThermalStorage,
 )
+from nrgise.components.storage import AgingLinearCapacityWrapper, Battery, PowerToHeatStorage, StorageABC, StorageWrapperABC
 
 __all__ = [
     "GasBoiler",
@@ -38,6 +40,7 @@ __all__ = [
     "Load",
     "PowerProfile",
     "PowerToHeat",
+    "PowerToHeatStorage",
     "PublishesStateMixin",
     "Pv",
     "PvCurtailable",
