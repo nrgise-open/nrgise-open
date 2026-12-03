@@ -12,7 +12,7 @@ class PublishesDispatchResultsMixin(ComponentABC, ABC):
     Implementations must retain these values until the next dispatch or reset.
     Updates within a time step must not delete or replace these values.
 
-    ###Right now being used to save fuel input power, thermal input power and loss power of the gas boiler###
+    Right now being used to save fuel input power, thermal input power and loss power of the gas boiler.
     """
 
     @abstractmethod

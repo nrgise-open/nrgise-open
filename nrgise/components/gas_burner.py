@@ -1,18 +1,17 @@
 # Assisted-by: Copilot SDK:gpt-6.1-sol
-
 from nrgise.common.constants import HEAT_BUS
 from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 from nrgise.components.capabilities.publishes_dispatch_results_mixin import PublishesDispatchResultsMixin
 
 
-class GasBoiler(ControllableMixin, PublishesDispatchResultsMixin):
+class GasBurner(ControllableMixin, PublishesDispatchResultsMixin):
     """
     Convert controlled fuel input into heat on a heat bus.
 
     Args:
         label: Unique component identifier.
-        gas_boiler_size: Maximum fuel input power in kW.
+        gas_burner_size: Maximum fuel input power in kW.
         efficiency: Thermal output divided by fuel input.
         heat_bus: Bus receiving the thermal output.
 
@@ -22,17 +21,17 @@ class GasBoiler(ControllableMixin, PublishesDispatchResultsMixin):
     def __init__(
         self,
         label: str,
-        gas_boiler_size: float,
+        gas_burner_size: float,
         efficiency: float = 0.80,
         heat_bus: Bus = HEAT_BUS,
     ) -> None:
-        if gas_boiler_size < 0:
-            raise ValueError("`gas_boiler_size` must non-negative.")
+        if gas_burner_size < 0:
+            raise ValueError("`gas_burner_size` must non-negative.")
         if not 0 < efficiency <= 1:
             raise ValueError("`efficiency` must be in the range (0, 1].")
 
         self._label = label
-        self._gas_boiler_size = gas_boiler_size
+        self._gas_burner_size = gas_burner_size
         self._efficiency = efficiency
         self._heat_bus = heat_bus
         self.reset()
@@ -47,8 +46,7 @@ class GasBoiler(ControllableMixin, PublishesDispatchResultsMixin):
         - Account for the difference as conversion loss.
 
         Reasoning:
-        - Reproduces the fuel-side capacity and efficiency convention
-          of the LoCoMoSa optimization model.
+        - Reproduces the fuel-side capacity and efficiency convention.
 
         Assumptions and Limitations:
         - All power values are in kW.
@@ -65,9 +63,9 @@ class GasBoiler(ControllableMixin, PublishesDispatchResultsMixin):
             Actual positive thermal contribution to the heat bus in kW.
         """
         if power < 0:
-            raise ValueError("Gas boiler input power must be non-negative.")
+            raise ValueError("Gas burner input power must be non-negative.")
 
-        self._fuel_input_power = min(power, self._gas_boiler_size)
+        self._fuel_input_power = min(power, self._gas_burner_size)
         self._thermal_output_power = self._fuel_input_power * self._efficiency
         self._loss_power = self._fuel_input_power - self._thermal_output_power
 
@@ -92,8 +90,8 @@ class GasBoiler(ControllableMixin, PublishesDispatchResultsMixin):
         return self._label
 
     @property
-    def gas_boiler_size(self) -> float:
-        return self._gas_boiler_size
+    def gas_burner_size(self) -> float:
+        return self._gas_burner_size
 
     @property
     def efficiency(self) -> float:

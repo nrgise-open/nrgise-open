@@ -15,18 +15,18 @@ from nrgise.components.power_profile import PowerProfile
 from nrgise.components.power_to_heat import PowerToHeat
 from nrgise.components.pv import Pv, PvCurtailable
 from nrgise.components.steam_generator import SteamGenerator
-from nrgise.components.gas_boiler import GasBoiler
+from nrgise.components.gas_burner import GasBurner
 from nrgise.components.storage import (
     AgingLinearCapacityWrapper,
     Battery,
     StorageABC,
     StorageWrapperABC,
     ThermalStorage,
+    PowerToHeatStorage,
 )
-from nrgise.components.storage import AgingLinearCapacityWrapper, Battery, PowerToHeatStorage, StorageABC, StorageWrapperABC
 
 __all__ = [
-    "GasBoiler",
+    "GasBurner",
     "AgingLinearCapacityWrapper",
     "Battery",
     "ChargePoint",

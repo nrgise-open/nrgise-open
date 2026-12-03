@@ -27,14 +27,20 @@ PV_POWER_COLUMN = (
 STEAM_GENERATOR_LOSS_COLUMN = (
     "uncontrolled_power_contribution_per_component_and_bus.steam_generator.heat"
 )
-# Power-to-heat columns 
+
+# P2H and gas burner
 POWER_TO_HEAT_ELECTRICITY_COLUMN = "power_applied.power_to_heat.electricity"
 POWER_TO_HEAT_HEAT_COLUMN = "power_applied.power_to_heat.heat"
-GAS_BOILER_HEAT_COLUMN = "power_applied.gas_boiler.heat"
-# Battery and thermal storage columns
+GAS_BURNER_HEAT_COLUMN = "power_applied.gas_burner.heat"
+
+# Battery
 BATTERY_POWER_COLUMN = "power_applied.battery.electricity"
 BATTERY_SOC_COLUMN = "components_states.battery.soc"
+
+# Thermal storage
 THERMAL_STORAGE_POWER_COLUMN = "power_applied.thermal_storage.heat"
+THERMAL_STORAGE_ELECTRICITY_COLUMN = "power_applied.thermal_storage.electricity"
+THERMAL_STORAGE_CHARGING_COLUMN = "additional_control_info.tes_charge_heat_kw"
 THERMAL_STORAGE_SOC_COLUMN = "components_states.thermal_storage.soc"
 # Plot style settings
 PLOT_STYLE = {
@@ -48,6 +54,7 @@ PLOT_STYLE = {
 }
 COLORS = {
     "p2h": "#E66C25",
+    "p2h_tes": "#F4B183",
     "tes": "#0BA14A",
     "bess": "#CC79A7",
     "bess_discharge": "#F8CAE3",
@@ -60,6 +67,7 @@ COLORS = {
     "electric_load": "#2447D8",
     "heat_demand": "#222222",
 }
+
 
 def load_results(
     results_path: Path,
@@ -90,11 +98,13 @@ def load_results(
         PV_POWER_COLUMN,
         POWER_TO_HEAT_ELECTRICITY_COLUMN,
         POWER_TO_HEAT_HEAT_COLUMN,
-        GAS_BOILER_HEAT_COLUMN,
+        GAS_BURNER_HEAT_COLUMN,
         BATTERY_POWER_COLUMN,
         BATTERY_SOC_COLUMN,
         THERMAL_STORAGE_POWER_COLUMN,
         THERMAL_STORAGE_SOC_COLUMN,
+        THERMAL_STORAGE_ELECTRICITY_COLUMN,
+        THERMAL_STORAGE_CHARGING_COLUMN,
     )
     missing_columns = [
         column for column in required_columns
@@ -123,6 +133,7 @@ def plot_electrical(axis: Axes, results: pd.DataFrame) -> None:
 
     Reasoning:
     - Preserve the existing comparison at otherwise unchanged dispatch.
+    - The direct heater and integrated TES represent one shared P2H module.
 
     Assumptions and Limitations:
     - Input powers are in kW.
@@ -139,6 +150,10 @@ def plot_electrical(axis: Axes, results: pd.DataFrame) -> None:
 
     bess_discharge = bess_power.clip(lower=0)
     bess_charge = -bess_power.clip(upper=0)
+    
+    p2h_direct = -results[POWER_TO_HEAT_ELECTRICITY_COLUMN] / 1000
+    p2h_to_tes = -results[THERMAL_STORAGE_ELECTRICITY_COLUMN] / 1000
+    p2h_total = p2h_direct + p2h_to_tes
 
     axis.step(
         results.index,
@@ -197,18 +212,27 @@ def plot_electrical(axis: Axes, results: pd.DataFrame) -> None:
     )
     axis.step(
         results.index,
-        -results[POWER_TO_HEAT_ELECTRICITY_COLUMN] / 1000,
+        results[PV_POWER_COLUMN] / 1000,
         where="post",
-        label="P2H electricity consumption",
+        label="PV generation",
+        color=COLORS["pv"],
+        linewidth=1.2,
+    )
+    axis.step(
+        results.index,
+        p2h_total,
+        where="post",
+        label="P2H total electricity consumption",
         color=COLORS["p2h"],
         linewidth=1.2,
     )
     axis.step(
         results.index,
-        results[PV_POWER_COLUMN] / 1000,
+        p2h_to_tes,
         where="post",
-        label="PV generation",
-        color=COLORS["pv"],
+        label="P2H electricity for TES charging",
+        color=COLORS["p2h_tes"],
+        linestyle="--",
         linewidth=1.2,
     )
 
@@ -222,7 +246,7 @@ def plot_thermal(axis: Axes, results: pd.DataFrame) -> None:
 
     Method summary:
     - Display thermal powers in MW.
-    - Stack P2H, TES discharge, and gas boiler heat.
+    - Stack P2H, TES discharge, and gas burner heat.
     - Include recorded steam generator losses in heat demand.
     - Add TES charging to obtain total thermal demand.
 
@@ -239,8 +263,8 @@ def plot_thermal(axis: Axes, results: pd.DataFrame) -> None:
     Confidence Level: High
     """
     tes_power = results[THERMAL_STORAGE_POWER_COLUMN] / 1000
+    tes_charge = results[THERMAL_STORAGE_CHARGING_COLUMN] / 1000
     tes_discharge = tes_power.clip(lower=0)
-    tes_charge = -tes_power.clip(upper=0)
 
     heat_demand = -results[HEAT_LOAD_COLUMN] / 1000
     heat_demand_label = "Heat demand"
@@ -251,19 +275,24 @@ def plot_thermal(axis: Axes, results: pd.DataFrame) -> None:
         )
         heat_demand_label = "Heat demand including steam generator losses"
 
-    total_heat_demand = heat_demand + tes_charge
-
     axis.stackplot(
         results.index,
         results[POWER_TO_HEAT_HEAT_COLUMN] / 1000,
+        tes_charge,
         tes_discharge,
-        results[GAS_BOILER_HEAT_COLUMN] / 1000,
+        results[GAS_BURNER_HEAT_COLUMN] / 1000,
         labels=[
             "Thermal power - P2H based",
-            "Thermal power - TES",
+            "Thermal power - TES charging",
+            "Thermal power - TES discharging",
             "Thermal power - Gas based",
         ],
-        colors=[COLORS["p2h"], COLORS["tes"], COLORS["gas"]],
+        colors=[
+            COLORS["p2h"],
+            COLORS["p2h_tes"],
+            COLORS["tes"],
+            COLORS["gas"],
+        ],
         alpha=0.75,
         step="post",
     )
@@ -275,16 +304,17 @@ def plot_thermal(axis: Axes, results: pd.DataFrame) -> None:
         color=COLORS["heat_demand"],
         linestyle="--",
         linewidth=1.5,
-        zorder=5,
+        zorder=6,
     )
     axis.step(
         results.index,
-        total_heat_demand,
+        heat_demand + tes_charge,
         where="post",
         label="Total demand including TES charging",
         color=COLORS["heat_demand"],
-        linewidth=1.2,
-        zorder=6,
+        linestyle="-",
+        linewidth=1.5,
+        zorder=5,
     )
 
     axis.set_title("Thermal demand coverage")
@@ -427,6 +457,17 @@ def plot_results(
     """
     results = load_results(results_path, plot_date)
 
+    tes_plot_column = THERMAL_STORAGE_POWER_COLUMN
+    tes_plot_label = "TES"
+    
+    if THERMAL_STORAGE_ELECTRICITY_COLUMN in results.columns:
+        tes_plot_column = "tes_thermal_power_kw"
+        results[tes_plot_column] = (
+            results[THERMAL_STORAGE_POWER_COLUMN]
+            - results[THERMAL_STORAGE_CHARGING_COLUMN]
+        )
+    
+
     with plt.rc_context(PLOT_STYLE):
         figure, axes = plt.subplots(
             nrows=3,
@@ -458,9 +499,9 @@ def plot_results(
                 tes_power_axis,
                 tes_soc_axis,
                 results,
-                power_column=THERMAL_STORAGE_POWER_COLUMN,
+                power_column=tes_plot_column,
                 soc_column=THERMAL_STORAGE_SOC_COLUMN,
-                label="TES",
+                label=tes_plot_label,
                 color=COLORS["tes"],
             )
 
@@ -483,7 +524,7 @@ def plot_results(
 
             format_time_axis(
                 (bess_soc_axis, tes_soc_axis),
-                results,
+                results
             )
 
             figure.suptitle(

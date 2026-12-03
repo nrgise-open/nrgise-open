@@ -1,3 +1,4 @@
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from typing import Optional
 
 from nrgise.common.types import Bus, PowerContribution
@@ -14,21 +15,23 @@ class ThermalStorage(StorageABC):
         nom_power: Maximum of power which can be handled by the storage in kW.
         capacity: The overall capacity of the storage in kWh.
         time_delta_seconds: The duration of one time step in seconds.
+        loss_per_timestep: Standing loss per timestep as a fraction of stored energy.
+        nom_power: Maximum charge/discharge power of the storage in kW.
+        max_charge_power: Optional maximum charge power of the storage in kW.
+        max_discharge_power: Optional maximum discharge power of the storage in kW.
         initial_soc: State of charge, in [0,1]
         efficiency_charge: Defines the efficiency of the storage when charging.
-            When set to 0.95, 5% of the energy is considered lost when
-            charging.
+            When set to 0.95, 5% of the energy is considered lost when charging.
         efficiency_discharge: Defines the efficiency of the storage when discharging.
         power_bus: Bus to which charging and discharging power is contributed.
-        temperature: Optional fixed storage temperature in degrees Celsius.
     """
 
     def __init__(
         self,
         label: str,
-        capacity: float,  # max storage capacity
+        capacity: float,
         time_delta_seconds: int,
-        loss_per_timestep: float,  # added, Locomosa 0.0004 (hourly resolution)
+        loss_per_timestep: float,
         nom_power: float,  # charge/discharge limit, might be necessary to separate them
         max_charge_power: Optional[float] = None,  # added a optional maximum charge power
         max_discharge_power: Optional[float] = None,

@@ -1,7 +1,7 @@
 # Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from math import isfinite
 
-from nrgise.common.constants import ELECTRICITY_BUS
+from nrgise.common.constants import ELECTRICITY_BUS, HEAT_BUS
 from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 from nrgise.components.capabilities.publishes_state_mixin import PublishesStateMixin
@@ -18,20 +18,23 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
     Args:
         label: Unique component identifier within the energy system.
         nom_power_charge: Maximum electrical charging input in kW, non-negative.
+            Must be equal to the size of the electric heater.
         nom_power_discharge: Maximum thermal discharge output in kW, non-negative.
         capacity: Thermal storage capacity in kWh, non-negative. Zero disables storage.
         time_delta_seconds: Positive duration of one time step. Must match the simulation interval.
         initial_soc: Initial fraction of stored thermal energy, between zero and one.
-        cop: Positive constant coefficient of performance, default 1. Values above
-            one represent additional heat obtained from the environment.
+        cop: Coefficient of performance of the electric heater, default 1. 
+            Values greater than 1 represent a heat pump with a COP above unity.
         efficiency_charge: Fraction of converted heat retained in storage, in (0, 1], default 1.
         efficiency_discharge: Fraction of withdrawn stored heat delivered to the heat bus,
             in (0, 1], default 1.
+        loss_rate: Fraction of stored heat lost per time step, depending on the current SOC,
+            in [0, 1], default 0.
         electricity_bus: Electrical input bus, default `ELECTRICITY_BUS`.
-        heat_bus: Thermal output bus, default "heat". Must differ from the input bus.
+        heat_bus: Thermal output bus, default `HEAT_BUS`. Must differ from the input bus.
 
     Note:
-        This idealized reservoir has no standing losses, temperature dependence,
+        This idealized reservoir has no temperature dependence,
         stratification, direct heat bypass, or simultaneous charging/discharging.
         It intentionally does not implement the single-bus `StorageABC` and is
         not supported by battery aging wrappers or electricity-only MPC models.
@@ -41,16 +44,17 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
     def __init__(
             self,
             label: str,
+            capacity: float,
             nom_power_charge: float,
             nom_power_discharge: float,
-            capacity: float,
             time_delta_seconds: int,
             initial_soc: float = 0,
             cop: float = 1,
             efficiency_charge: float = 1,
             efficiency_discharge: float = 1,
+            loss_rate: float = 0,
             electricity_bus: Bus = ELECTRICITY_BUS,
-            heat_bus: Bus = "heat",
+            heat_bus: Bus = HEAT_BUS,
     ) -> None:
         non_negative = {
             "nom_power_charge": nom_power_charge,
@@ -69,6 +73,8 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
         for name, value in {"efficiency_charge": efficiency_charge, "efficiency_discharge": efficiency_discharge}.items():
             if not isfinite(value) or not 0 < value <= 1:
                 raise ValueError(f"`{name}` must be finite and in (0, 1].")
+        if not isfinite(loss_rate) or not 0 <= loss_rate <= 1:
+            raise ValueError("`loss_rate` must be finite and in [0, 1].")
         for name, bus in {"electricity_bus": electricity_bus, "heat_bus": heat_bus}.items():
             if not isinstance(bus, str) or not bus.strip():
                 raise ValueError(f"`{name}` must be a non-empty bus identifier.")
@@ -85,8 +91,10 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
         self._cop = cop
         self._efficiency_charge = efficiency_charge
         self._efficiency_discharge = efficiency_discharge
+        self._loss_rate = loss_rate
         self._electricity_bus = electricity_bus
         self._heat_bus = heat_bus
+
 
     # Assisted-by: GitHub Copilot:GPT-6.1 Sol
     def set_power_contribution(self, power: float) -> PowerContribution:
@@ -94,8 +102,10 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
         Apply a signed action and update the thermal state of charge.
 
         Args:
-            power: Negative: requested electrical input in kW. Positive: requested
-                thermal output in kW. Zero leaves the state of charge unchanged.
+            power: 
+            Negative: requested electrical input in kW. 
+            Positive: requested thermal output in kW. 
+                Zero only applies standing losses to the state of charge.
 
         Returns:
             Actual contributions for both buses. Charging returns negative
@@ -111,7 +121,7 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
         - Bound electrical charging and thermal discharging by directional
           power limits and the thermal reservoir's remaining energy/headroom.
         - Update stored energy using COP and separate conversion losses.
-
+        
         Reasoning:
         - Energy accounting in kWh thermal matches the reservoir capacity.
         - Charging stores electrical input times COP times charging efficiency;
@@ -120,7 +130,9 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
         Assumptions and Limitations:
         - Power, COP and efficiencies are constant during each time step.
         - COP above one includes environmental heat not modeled as a bus.
-        - No standing losses, temperature model, heat bypass or simultaneous
+        - Variable losses are accounted for.
+    
+        - No temperature model, heat bypass or simultaneous
           charging/discharging; one call represents one complete time step.
 
         Confidence Level: High
@@ -129,7 +141,10 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
             raise ValueError("`power` must be finite.")
 
         contributions = {self._electricity_bus: 0.0, self._heat_bus: 0.0}
-        if self._capacity == 0 or power == 0:
+        if self._capacity == 0:
+            return contributions
+        self._soc *= 1 - self._loss_rate
+        if power == 0:
             return contributions
 
         time_delta_h = self._time_delta_seconds / 3600
@@ -211,6 +226,10 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
     @property
     def eta_discharge(self) -> float:
         return self._efficiency_discharge
+    
+    @property
+    def loss_rate(self) -> float:
+        return self._loss_rate
 
     @property
     def electricity_bus(self) -> Bus:

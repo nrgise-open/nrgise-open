@@ -1,7 +1,5 @@
 # Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
-
 from typing import Optional
-
 from nrgise.common.constants import ELECTRICITY_BUS, HEAT_BUS
 from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
@@ -23,23 +21,12 @@ class PowerToHeat(ControllableMixin):
         electric_heater_size: Maximum electrical input power in kW.
             None means unlimited input power.
     """
-    """    BBo: Applied Changes
-    Added efficiency as a parameter to represent the heater efficiency.
-    Furthermore, the electric_heater_size parameter limits the maximum electrical input power.
-    """
-    """
-    Note:
-    Die standardmäßige Heizergröße wird so angesetzt, dass die maximale Nachfrage auch
-    ohne Speicher und Gasboiler gedeckt werden kann:
-    default_elec_heater_size = max(net_demand_no_losses_considered_per_timestep) /
-    (elec_heater_eff * steam_gen_eff)
-    """
 
     def __init__(
             self,
             label: str,
             electric_heater_size: Optional[float],
-            efficiency: float = 1.0,  # default for a lossless heater is 1.0, locomosa has 0.95
+            efficiency: float = 1.0,
             power_bus: Bus = ELECTRICITY_BUS,
             heat_bus: Bus = HEAT_BUS,
     ) -> None:

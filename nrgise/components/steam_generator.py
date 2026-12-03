@@ -47,7 +47,7 @@ class SteamGenerator(ComponentABC):
           their reported demand while requiring the correct upstream heat input.
 
         Assumptions and Limitations:
-        - Constant LoCoMoSa-style efficiency, power in kW, no thermal dynamics,
+        - Constant efficiency, power in kW, no thermal dynamics,
           capacity limit, pressure model, or explicit steam mass flow.
         - Conversion applies to useful load demand, not storage charging.
         - This is a demand-side loss model, not proof that demand was supplied.
@@ -56,7 +56,9 @@ class SteamGenerator(ComponentABC):
         """
         if useful_heat_demand < 0:
             raise ValueError("`useful_heat_demand` must be non-negative.")
+        
         loss = useful_heat_demand / self._efficiency - useful_heat_demand
+        
         return {self._heat_bus: -loss}
 
     def reset(self) -> None:

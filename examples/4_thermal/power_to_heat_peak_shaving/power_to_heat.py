@@ -10,10 +10,10 @@ from read_and_preprocess_data import aggregate_quarterhourly_power_demand, read_
 
 from nrgise import EnergySystem, Simulation
 from nrgise.common.constants import ELECTRICITY_BUS, HEAT_BUS
-from nrgise.components import GasBoiler, Grid, Battery, Load, PowerToHeat, SteamGenerator, ThermalStorage, Pv
+from nrgise.components import GasBurner, Grid, Battery, Load, PowerToHeat, SteamGenerator, ThermalStorage, Pv, PowerToHeatStorage
 from nrgise.simulator.simulation import SimulationStepResult
 
-#Load Labels
+# Load Labels
 ELECTRIC_LOAD_LABEL = "electric_load"
 HEAT_LOAD_LABEL = "heat_load"
 GRID_IMPORT_LIMIT_KW = 6000.0     # Positive maximum grid import
@@ -31,17 +31,17 @@ BATTERY_EFFICIENCY_DISCHARGE = 0.95
 POWER_TO_HEAT_LABEL = "power_to_heat"
 HEATER_EFFICIENCY = 0.95  # Heater efficiency
 ELECTRIC_HEATER_SIZE = 10000.0  # No limit on electrical input power
-# Gas Boiler Parameters
-GAS_BOILER_LABEL = "gas_boiler"
-GAS_BOILER_SIZE = 20000.0  # Size of the gas boiler, in kW
-GAS_BOILER_EFFICIENCY = 0.80  # Efficiency of the gas boiler
+# Gas burner Parameters
+GAS_BURNER_LABEL = "gas_burner"
+GAS_BURNER_SIZE = 20000.0  # Size of the gas burner, in kW
+GAS_BURNER_EFFICIENCY = 0.80  # Efficiency of the gas burner
 # Steam Generator Parameters
 USE_STEAM_GENERATOR = False
 STEAM_GENERATOR_LABEL = "steam_generator"
 STEAM_GENERATOR_EFFICIENCY = 0.98 
 # Thermal Storage Parameters
 THERMAL_STORAGE_LABEL = "thermal_storage"
-THERMAL_STORAGE_LOSS_PER_TIMESTEP = 0.0004  # assuming loss of 0.04% per timestep (hourly)
+THERMAL_STORAGE_LOSS_PER_HOUR = 0.0004  # assuming loss of 0.04% per timestep (hourly)
 THERMAL_STORAGE_CAPACITY = 60000.0
 THERMAL_STORAGE_INITIAL_SOC = 0.0  # Initial state of charge for the thermal storage (50%)
 THERMAL_STORAGE_POWER = 10000.0
@@ -77,14 +77,14 @@ def create_energy_system() -> EnergySystem:
 
     Confidence Level: High
     """
-    
+
     heat_demand_minute, electricity_demand_minute = read_power_demand(LOAD_DATA_PATH)
     heat_demand_quarterhourly = aggregate_quarterhourly_power_demand(heat_demand_minute)
     electricity_demand_quarterhourly = aggregate_quarterhourly_power_demand(electricity_demand_minute)
-    
+
     HEAT_DEMAND_KW = heat_demand_quarterhourly["power_demand_kw"]
     ELECTRIC_LOAD_KW = electricity_demand_quarterhourly["power_demand_kw"]
-    
+
     pv_profile = read_pv_profile(
         input_path=PV_DATA_PATH,
         time_index=pd.DatetimeIndex(heat_demand_quarterhourly.index),
@@ -92,7 +92,7 @@ def create_energy_system() -> EnergySystem:
     )
 
     energy_system = EnergySystem(time_index=pd.DatetimeIndex(heat_demand_quarterhourly.index))
-        
+
     pv = Pv(
         label=PV_LABEL,
         power_profile=pv_profile,
@@ -115,17 +115,19 @@ def create_energy_system() -> EnergySystem:
         electric_heater_size=ELECTRIC_HEATER_SIZE,  # added
         heat_bus=HEAT_BUS,
     )
-    thermal_storage = ThermalStorage(
+    thermal_storage = PowerToHeatStorage(
         label=THERMAL_STORAGE_LABEL,
-        loss_per_timestep=(1 - (1 - THERMAL_STORAGE_LOSS_PER_TIMESTEP) ** (energy_system.time_delta_seconds / 3600)),
         capacity=THERMAL_STORAGE_CAPACITY,
-        initial_soc=THERMAL_STORAGE_INITIAL_SOC,  # added, Initial state of charge for the thermal storage
-        nom_power=THERMAL_STORAGE_POWER,
-        max_charge_power=THERMAL_STORAGE_MAX_CHARGE_POWER,  # Maximum charging power [kW]
-        max_discharge_power=THERMAL_STORAGE_MAX_DISCHARGE_POWER,  # Maximum discharging power [kW]
-        efficiency_charge=THERMAL_STORAGE_EFFICIENCY_CHARGE,  # added, Efficiency for charging the thermal storage
-        efficiency_discharge=THERMAL_STORAGE_EFFICIENCY_DISCHARGE,  # added, Efficiency for discharging the thermal storage
+        nom_power_charge=ELECTRIC_HEATER_SIZE,
+        nom_power_discharge=THERMAL_STORAGE_MAX_DISCHARGE_POWER,
         time_delta_seconds=energy_system.time_delta_seconds,
+        initial_soc=THERMAL_STORAGE_INITIAL_SOC,
+        cop=HEATER_EFFICIENCY,
+        efficiency_charge=THERMAL_STORAGE_EFFICIENCY_CHARGE,
+        efficiency_discharge=THERMAL_STORAGE_EFFICIENCY_DISCHARGE,
+        loss_rate=1 - (1 - THERMAL_STORAGE_LOSS_PER_HOUR) ** (energy_system.time_delta_seconds / 3600), 
+            #Umrechnung der Verlustrate von einer Stunde auf das aktuelle Zeitintervall
+        electricity_bus=ELECTRICITY_BUS,
         heat_bus=HEAT_BUS,
     )
     battery = Battery(
@@ -138,10 +140,10 @@ def create_energy_system() -> EnergySystem:
         efficiency_discharge=BATTERY_EFFICIENCY_DISCHARGE,
         power_bus=ELECTRICITY_BUS,
     )
-    gas_boiler = GasBoiler(
-        label=GAS_BOILER_LABEL,
-        gas_boiler_size=GAS_BOILER_SIZE,
-        efficiency=GAS_BOILER_EFFICIENCY,
+    gas_burner = GasBurner(
+        label=GAS_BURNER_LABEL,
+        gas_burner_size=GAS_BURNER_SIZE,
+        efficiency=GAS_BURNER_EFFICIENCY,
         heat_bus=HEAT_BUS,
     )
 
@@ -150,7 +152,7 @@ def create_energy_system() -> EnergySystem:
                                  heat_load, 
                                  heater, 
                                  thermal_storage, 
-                                 gas_boiler,
+                                 gas_burner,
                                  battery,
                                  pv,
                             )
@@ -199,7 +201,7 @@ def run_example() -> pd.DataFrame:
         energy_system=energy_system,
         power_to_heat_label=POWER_TO_HEAT_LABEL,
         thermal_storage_label=THERMAL_STORAGE_LABEL,
-        gas_boiler_label=GAS_BOILER_LABEL,
+        gas_burner_label=GAS_BURNER_LABEL,
         battery_label=BATTERY_LABEL,
         grid_import_limit_kw=GRID_IMPORT_LIMIT_KW,
     )
@@ -224,7 +226,7 @@ def run_example() -> pd.DataFrame:
             UserWarning,
             stacklevel=2,
         )
-
+        
     return results
 
 
@@ -235,14 +237,14 @@ def save_results(results: pd.DataFrame, output_path: Path = RESULTS_PATH) -> Non
 
 if __name__ == "__main__":
     results = run_example()
-    #specify the plot date if only a single day should be plotted
-    #plot_day="2024-03-27"
     plot_day=None
-    #_____
+
+    # plot_day="2024-06-29" # specify the plot date if only a single day should be plotted
+
     save_results(results)
     plot_results(results_path=RESULTS_PATH, 
                  output_path=PLOT_PATH.with_name(f"power_to_heat_plot_day_{plot_day}.svg"), 
-                 show=False, 
+                 show=True, 
                  plot_date=plot_day)
     print(f"Saved results to {RESULTS_PATH}")
     print(f"Saved plot to {PLOT_PATH.with_name(f'power_to_heat_plot_day_{plot_day}.svg')}")

@@ -5,7 +5,7 @@ from dataclasses import replace
 from nrgise.common.state import State
 from nrgise.common.types import ControlAction
 from nrgise.common.constants import ELECTRICITY_BUS, HEAT_BUS
-from nrgise.components import GasBoiler, PowerToHeat, ThermalStorage, Battery
+from nrgise.components import GasBurner, PowerToHeat, Battery, PowerToHeatStorage
 from nrgise.controllers import ControllerABC, PeakShavingController
 from nrgise.energy_system import EnergySystem
 
@@ -18,12 +18,12 @@ class HeatDemandController(ControllerABC):
         energy_system: EnergySystem,
         power_to_heat_label: str,
         thermal_storage_label: str,
-        gas_boiler_label: str,
+        gas_burner_label: str,
     ) -> None:
         self._energy_system = energy_system
         self._power_to_heat_label = power_to_heat_label
         self._thermal_storage_label = thermal_storage_label
-        self._gas_boiler_label = gas_boiler_label
+        self._gas_burner_label = gas_burner_label
 
     def get_action(self, state: State) -> tuple[ControlAction, Any]:
         """
@@ -48,22 +48,28 @@ class HeatDemandController(ControllerABC):
 
         self._electric_heater = self._energy_system.get_component_by_label(self._power_to_heat_label)
         self._thermal_storage = self._energy_system.get_component_by_label(self._thermal_storage_label)
-        self._gas_boiler = self._energy_system.get_component_by_label(self._gas_boiler_label)
+        self._gas_burner = self._energy_system.get_component_by_label(self._gas_burner_label)
 
         if not isinstance(self._electric_heater, PowerToHeat):
             raise TypeError(
                 f"{self._power_to_heat_label!r} must identify a PowerToHeat component."
             )
+        """
         if not isinstance(self._thermal_storage, ThermalStorage):
             raise TypeError(
                 f"{self._thermal_storage_label!r} must identify a ThermalStorage component."
             )
-        if not isinstance(self._gas_boiler, GasBoiler):
+        """
+        if not isinstance(self._thermal_storage, PowerToHeatStorage):
             raise TypeError(
-                f"{self._gas_boiler_label!r} must identify a GasBoiler component."
+                f"{self._thermal_storage_label!r} must identify a PowerToHeatStorage component."
             )
-
-        if not self._electric_heater.heat_bus == self._thermal_storage.heat_bus == self._gas_boiler.heat_bus:
+        if not isinstance(self._gas_burner, GasBurner):
+            raise TypeError(
+                f"{self._gas_burner_label!r} must identify a GasBurner component."
+            )
+        
+        if not self._electric_heater.heat_bus == self._thermal_storage.heat_bus == self._gas_burner.heat_bus:
             raise ValueError("All components must use the same heat bus.") 
 
         net_heat = state.uncontrolled_power_balance_per_bus[self._electric_heater.heat_bus]
@@ -78,8 +84,12 @@ class HeatDemandController(ControllerABC):
             raise ValueError("Storage timestep must be positive.")
         if self._thermal_storage.capacity < 0:
             raise ValueError("Storage capacity must be non-negative.")
+        """
         if not 0 <= self._thermal_storage.loss_per_timestep <= 1:
             raise ValueError("Storage loss must be in [0, 1].")
+        """
+        if not 0 <= self._thermal_storage.loss_rate <= 1:
+                    raise ValueError("Storage loss must be in [0, 1].")
         if not (
             0 < self._thermal_storage.eta_charge <= 1
             and 0 < self._thermal_storage.eta_discharge <= 1
@@ -90,7 +100,8 @@ class HeatDemandController(ControllerABC):
 
         dt_hours = self._thermal_storage.time_delta_seconds / 3600
         capacity = self._thermal_storage.capacity
-        stored_energy = soc * capacity * (1 - self._thermal_storage.loss_per_timestep)
+        #stored_energy = soc * capacity * (1 - self._thermal_storage.loss_per_timestep)
+        stored_energy = soc * capacity * (1 - self._thermal_storage.loss_rate)
 
         max_charge = min(
             self._thermal_storage.max_charge_power,
@@ -107,9 +118,9 @@ class HeatDemandController(ControllerABC):
             if self._electric_heater.electric_heater_size is None
             else self._electric_heater.electric_heater_size * self._electric_heater.efficiency
         )
-        max_boiler_heat = (
-            self._gas_boiler.gas_boiler_size
-            * self._gas_boiler.efficiency
+        max_burner_heat = (
+            self._gas_burner.gas_burner_size
+            * self._gas_burner.efficiency
         )
 
         if heat_demand < max_heater_heat:
@@ -121,17 +132,18 @@ class HeatDemandController(ControllerABC):
 
         required_heat = heat_demand - storage_power
         heater_heat = min(required_heat, max_heater_heat)
-        boiler_heat = min(
+        burner_heat = min(
             max(0.0, required_heat - heater_heat),
-            max_boiler_heat,
+            max_burner_heat,
         )
         
         return {
             self._electric_heater.label: heater_heat / self._electric_heater.efficiency,
             self._thermal_storage.label: storage_power,
-            self._gas_boiler.label: boiler_heat / self._gas_boiler.efficiency,
+            self._gas_burner.label: burner_heat / self._gas_burner.efficiency,
         }, None
-        
+
+   
 class HeatAndPeakShavingController(ControllerABC):
     """Dispatch heat first, then shave electrical peaks using a battery."""
 
@@ -140,21 +152,21 @@ class HeatAndPeakShavingController(ControllerABC):
         energy_system: EnergySystem,
         power_to_heat_label: str,
         thermal_storage_label: str,
-        gas_boiler_label: str,
+        gas_burner_label: str,
         battery_label: str,
         grid_import_limit_kw: float,
     ) -> None:
         self._energy_system = energy_system
         self._power_to_heat_label = power_to_heat_label
         self._thermal_storage_label = thermal_storage_label
-        self._gas_boiler_label = gas_boiler_label
+        self._gas_burner_label = gas_burner_label
         self._battery_label = battery_label
         self._grid_import_limit_kw = grid_import_limit_kw
         self._heat_controller = HeatDemandController(
             energy_system=energy_system,
             power_to_heat_label=power_to_heat_label,
             thermal_storage_label=thermal_storage_label,
-            gas_boiler_label=gas_boiler_label,
+            gas_burner_label=gas_burner_label,
         )
         self._peak_controller = PeakShavingController(
             cut_off_power_value=-grid_import_limit_kw,
@@ -171,20 +183,25 @@ class HeatAndPeakShavingController(ControllerABC):
         tes = self._energy_system.get_component_by_label(
             self._thermal_storage_label
         )
-        boiler = self._energy_system.get_component_by_label(
-            self._gas_boiler_label
+        burner = self._energy_system.get_component_by_label(
+            self._gas_burner_label
         )
 
         if not isinstance(heater, PowerToHeat):
             raise TypeError("Configured heater must be a PowerToHeat.")
+        """
         if not isinstance(tes, ThermalStorage):
             raise TypeError("Configured TES must be a ThermalStorage.")
-        if not isinstance(boiler, GasBoiler):
-            raise TypeError("Configured boiler must be a GasBoiler.")
+        """
+        if not isinstance(tes, PowerToHeatStorage):
+            raise TypeError("Configured TES must be a PowerToHeatStorage.")
+        if not isinstance(burner, GasBurner):
+            raise TypeError("Configured burner must be a GasBurner.")
         if not isinstance(bess, Battery):
             raise TypeError("Configured battery must be a Battery.")
-
-        if not heater.heat_bus == tes.heat_bus == boiler.heat_bus == HEAT_BUS:
+        if isinstance(tes, PowerToHeatStorage) and tes.electricity_bus != ELECTRICITY_BUS:
+            raise ValueError("Integrated TES must use the standard electricity bus.")
+        if not heater.heat_bus == tes.heat_bus == burner.heat_bus == HEAT_BUS:
             raise ValueError("Heat components must use the same heat bus.")
         if not heater.power_bus == bess.power_bus == ELECTRICITY_BUS:
             raise ValueError(
@@ -209,22 +226,29 @@ class HeatAndPeakShavingController(ControllerABC):
 
         #_________
         # Nutzbare TES-Energie nach Verlusten berechnen (gespeicherte Energie = SOC x Kapazität)
-        tes_energy = (
-            tes_soc * tes.capacity * (1 - tes.loss_per_timestep)
-        )
-        # Tatsächlich mögliche TES-Ladeleistung berechnen
-        # Wird begrenzt durch die maximale Ladeleistung und die verfügbare Kapazität
-        tes_charge_limit = min(
-            tes.max_charge_power,
-            (tes.capacity - tes_energy)
-            / (tes.eta_charge * dt_hours),
-        )
-        # Tatsächlich mögliche TES-Entladeleistung berechnen
-        # Wird begrenzt durch die maximale Entladeleistung und die verfügbare Energie
-        tes_discharge_limit = min(
-            tes.max_discharge_power,
-            tes_energy * tes.eta_discharge / dt_hours,
-        )
+        if heater_limit is None:
+            raise ValueError("A shared heater power limit must be configured.")
+
+        if isinstance(tes, PowerToHeatStorage):
+            tes_energy = tes_soc * tes.capacity * (1 - tes.loss_rate)
+            tes_charge_input_limit = min(
+                tes.nom_power_charge,
+                (tes.capacity - tes_energy) / (tes.cop * tes.eta_charge * dt_hours),
+            )
+            tes_discharge_limit = min(
+                tes.nom_power_discharge,
+                tes_energy * tes.eta_discharge / dt_hours,
+            )
+        else:
+            tes_energy = tes_soc * tes.capacity * (1 - tes.loss_per_timestep)
+            tes_charge_input_limit = min(
+                tes.max_charge_power,
+                (tes.capacity - tes_energy) / (tes.eta_charge * dt_hours),
+            ) / heater.efficiency
+            tes_discharge_limit = min(
+                tes.max_discharge_power,
+                tes_energy * tes.eta_discharge / dt_hours,
+            )
         #_________
         # BESS-Energie und Leistungsgrenzen berechnen
         bess_energy = bess_soc * bess.capacity
@@ -282,12 +306,12 @@ class HeatAndPeakShavingController(ControllerABC):
             missing_heat - extra_heater_power * heater.efficiency,
         )
 
-        # Gasboiler für verbleibenden Wärmebedarf einsetzen
-        boiler_heat = min(
+        # Gasburner für verbleibenden Wärmebedarf einsetzen
+        burner_heat = min(
             missing_heat,
-            boiler.gas_boiler_size * boiler.efficiency,
+            burner.gas_burner_size * burner.efficiency,
         )
-        missing_heat = max(0.0, missing_heat - boiler_heat)
+        missing_heat = max(0.0, missing_heat - burner_heat)
 
         # Heat supply takes priority over the grid-import target.
         # Falls nötig: Netzgrenze zugunsten der Wärmeversorgung überschreiten
@@ -330,33 +354,37 @@ class HeatAndPeakShavingController(ControllerABC):
         )
 
         # Verbleibende Netzreserve zum TES-Laden verwenden
-        tes_charge = 0.0
+        tes_charge_input = 0.0
         if tes_discharge == 0.0:
-            extra_heater_for_tes = min(
+            tes_charge_input = min(
                 max(0.0, grid_limit - grid_import),
                 max(0.0, heater_limit - heater_power),
-                tes_charge_limit / heater.efficiency,
+                tes_charge_input_limit,
             )
-            heater_power += extra_heater_for_tes
-            tes_charge = extra_heater_for_tes * heater.efficiency
 
         # Abschließenden Netzbezug vorhersagen
-        predicted_grid_import = (
-            base_electric_demand + heater_power - bess_power
-        )
+        predicted_grid_import = grid_import + tes_charge_input
+
+        if isinstance(tes, PowerToHeatStorage):
+            tes_action = tes_discharge - tes_charge_input
+        else:
+            heater_power += tes_charge_input
+            tes_action = tes_discharge - tes_charge_input * heater.efficiency
 
         #  Stellwerte an die Simulation zurückgeben
         action = {
             heater.label: heater_power,
-            tes.label: tes_discharge - tes_charge,
-            boiler.label: boiler_heat / boiler.efficiency,
+            tes.label: tes_action,
+            burner.label: burner_heat / burner.efficiency,
             bess.label: bess_power,
         }
 
         info = {
             "grid_import_limit_kw": self._grid_import_limit_kw,
             "heat_demand_kw": heat_demand,
-            "tes_charge_kw": tes_charge,
+            "tes_charge_electric_kw": tes_charge_input,
+            "tes_charge_heat_kw": tes_charge_input * tes.cop,
+            "tes_stored_heat_kw": tes_charge_input * tes.cop * tes.eta_charge,
             "tes_discharge_kw": tes_discharge,
             "bess_requested_kw": bess_requested,
             "bess_planned_kw": bess_power,
