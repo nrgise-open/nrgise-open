@@ -2,10 +2,8 @@
 from nrgise.common.constants import HEAT_BUS
 from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
-from nrgise.components.capabilities.publishes_dispatch_results_mixin import PublishesDispatchResultsMixin
 
-
-class GasBurner(ControllableMixin, PublishesDispatchResultsMixin):
+class GasBurner(ControllableMixin):
     """
     Convert controlled fuel input into heat on a heat bus.
 
@@ -26,7 +24,7 @@ class GasBurner(ControllableMixin, PublishesDispatchResultsMixin):
         heat_bus: Bus = HEAT_BUS,
     ) -> None:
         if gas_burner_size < 0:
-            raise ValueError("`gas_burner_size` must non-negative.")
+            raise ValueError("`gas_burner_size` must be non-negative.")
         if not 0 < efficiency <= 1:
             raise ValueError("`efficiency` must be in the range (0, 1].")
 
