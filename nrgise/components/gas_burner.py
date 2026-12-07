@@ -1,5 +1,4 @@
 # Assisted-by: Copilot SDK:gpt-6.1-sol
-from nrgise.common.constants import HEAT_BUS
 from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 
@@ -21,7 +20,7 @@ class GasBurner(ControllableMixin):
         label: str,
         gas_burner_size: float,
         efficiency: float = 0.80,
-        heat_bus: Bus = HEAT_BUS,
+        heat_bus: Bus = 'heat',
     ) -> None:
         if gas_burner_size < 0:
             raise ValueError("`gas_burner_size` must be non-negative.")
