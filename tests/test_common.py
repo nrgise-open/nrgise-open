@@ -1,11 +1,14 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+from dataclasses import dataclass
+from enum import Enum
+from types import MappingProxyType
 from typing import List
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from nrgise.common.helper import duplicate_data, flatten_dict, get_time_delta_seconds
+from nrgise.common.helper import action_to_result, duplicate_data, flatten_dict, get_time_delta_seconds
 from nrgise.common.types import is_time_series
 from nrgise.simulator.simulation import SimulationStepResult
 
@@ -47,11 +50,35 @@ def test_flatten_keeps_type_of_list():
         components_states={},
         grid_builder_usage=0,
         power_applied=0,
-        power_requested=0,
+        actions_requested={},
         additional_control_info={'pv_forecast': [0, 1, 2, 3]},
     )
     flat_simulation_step_results = flatten_dict(vars(simulation_step_result))
     assert isinstance(flat_simulation_step_results['additional_control_info.pv_forecast'], List)
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+def test_action_result_conversion_is_structural():
+    class Mode(Enum):
+        DIRECT = 'direct'
+
+    @dataclass
+    class Setpoint:
+        value: float
+
+    @dataclass
+    class Command:
+        mode: Mode
+        setpoint: Setpoint
+        schedule: list
+
+    command = Command(Mode.DIRECT, Setpoint(3.0), [np.float64(1.0), {'enabled': True}])
+    result = action_to_result(command, 'actions_requested.unit')
+    assert result == {
+        'mode': 'direct',
+        'setpoint': {'value': 3.0},
+        'schedule': [1.0, {'enabled': True}],
+    }
 
 
 @pytest.mark.parametrize("index, expected", [

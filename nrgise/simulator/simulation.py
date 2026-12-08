@@ -5,19 +5,24 @@ from typing import Any, Callable, Dict, List, Optional, Union
 import pandas as pd
 
 from nrgise.common.constants import ELECTRICITY_BUS
-from nrgise.common.helper import flatten_dict
+from nrgise.common.helper import action_to_result, flatten_dict
 from nrgise.common.state import State
 from nrgise.common.types import Bus, ControlAction, PowerContribution
 from nrgise.controllers.controller_abc import ControllerABC
 from nrgise.energy_system import EnergySystem
 
 
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 @dataclass
 class SimulationStepResult:
     """
     Contains all information of a single simulation step.
     Will be used to store simulation results later.
+
+    `actions_requested` contains detached command field values keyed by
+    component label. Dataclasses are recorded as dictionaries, not live objects.
+    The label is omitted only in DataFrame output when there is one controllable.
+    `power_applied` contains actual bus power contributions in kW.
     """
     time_step: int
     date_time: pd.Timestamp
@@ -26,7 +31,7 @@ class SimulationStepResult:
     power_balance_per_bus: Dict[Bus, float]
     components_states: Dict
     grid_builder_usage: float
-    power_requested: Union[float, ControlAction]
+    actions_requested: ControlAction
     power_applied: Union[float, Dict[str, PowerContribution]]
     additional_control_info: Any
 
@@ -57,6 +62,7 @@ class Simulation:
         self._simulation_results: List[SimulationStepResult] = []
         self._hooks: List[SimulationHook] = []
 
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
     def run(self) -> pd.DataFrame:
         """
         Run the simulation by looping through the energy system time index.
@@ -79,13 +85,19 @@ class Simulation:
         state = initial_state
         done = False
 
+        actions_requested: ControlAction
         while not done:
             if self._controller:
-                power_requested, additional_control_info = self._controller.get_action(state)
+                actions_requested, additional_control_info = self._controller.get_action(state)
             else:
-                power_requested, additional_control_info = {}, None
+                actions_requested, additional_control_info = {}, None
+            # Record detached field values before components can mutate commands.
+            actions_requested_snapshot: ControlAction = {
+                label: action_to_result(action, f'actions_requested.{label}')
+                for label, action in actions_requested.items()
+            }
             power_applied_to_controllables, next_state, done = self._energy_system.simulate_one_time_step(
-                power_requested)
+                actions_requested)
 
             power_balance_per_bus = (
                 self._calculate_power_balance_per_bus(state, power_applied_to_controllables)
@@ -98,7 +110,7 @@ class Simulation:
 
             single_simulation_step_result = self._build_single_simulation_step_result(
                 state,
-                power_requested,
+                actions_requested_snapshot,
                 power_applied_to_controllables,
                 power_balance_per_bus,
                 power_taken_from_grid_builder,
@@ -106,7 +118,9 @@ class Simulation:
             )
             self._simulation_results.append(single_simulation_step_result)
             self._run_hooks(simulation_step_result=single_simulation_step_result)
-            state = next_state  # type: ignore
+            if not done:
+                assert next_state is not None
+                state = next_state
 
         return self._post_process_simulation_results(self._simulation_results)
 
@@ -130,16 +144,25 @@ class Simulation:
             func(self, simulation_step_result)
 
 
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
     @staticmethod
     def _post_process_simulation_results(simulation_results: List[SimulationStepResult]) -> pd.DataFrame:
-        flat_simulation_results = [flatten_dict(vars(item)) for item in simulation_results]
+        """
+        Flatten results, omitting the sole requested-action recipient label.
+        """
+        flat_simulation_results = []
+        for item in simulation_results:
+            result = vars(item).copy()
+            if len(item.actions_requested) == 1:
+                result['actions_requested'] = next(iter(item.actions_requested.values()))
+            flat_simulation_results.append(flatten_dict(result))
         result_df = pd.DataFrame(flat_simulation_results)
         return result_df.set_index('date_time')
 
-    # Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
     @staticmethod
     def _build_single_simulation_step_result(state: State,
-                                              power_requested: ControlAction,
+                                              actions_requested: ControlAction,
                                               power_applied: dict[str, PowerContribution],
                                               power_balance_per_bus: dict[Bus, float],
                                               power_taken_from_grid_builder: float,
@@ -153,15 +176,6 @@ class Simulation:
         - the resulting grid usage
         """
 
-        # Convert to scalar if only one controllable simulated.
-        result_power_requested: Union[float, ControlAction]
-        if len(power_requested) == 1:
-            result_power_requested = sum(power_requested.values())
-        elif len(power_requested) == 0:
-            result_power_requested = 0.0
-        else:
-            result_power_requested = power_requested
-
         applied_contributions = [
             contribution
             for component_contributions in power_applied.values()
@@ -169,9 +183,9 @@ class Simulation:
         ]
 
         result_power_applied: Union[float, Dict[str, PowerContribution]]
-        if len(power_requested) == 1 and len(applied_contributions) == 1:
+        if len(actions_requested) == 1 and len(applied_contributions) == 1:
             result_power_applied = applied_contributions[0]
-        elif len(power_requested) == 0 and len(applied_contributions) == 0:
+        elif len(actions_requested) == 0 and len(applied_contributions) == 0:
             result_power_applied = 0.0
         else:
             result_power_applied = power_applied
@@ -194,7 +208,7 @@ class Simulation:
             power_balance_per_bus=reported_power_balance_per_bus,
             components_states=state.components_states,
             grid_builder_usage=power_taken_from_grid_builder,
-            power_requested=result_power_requested,
+            actions_requested=actions_requested,
             power_applied=result_power_applied,
             additional_control_info=additional_control_info,
         )

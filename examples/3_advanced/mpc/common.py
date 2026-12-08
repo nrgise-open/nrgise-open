@@ -39,7 +39,7 @@ def plot_tou(results, price_profile):
     )
     ax.step(x_vals, np.array(price_profile)*1000, '--', where='post', label='Price')
     ax.step(x_vals, results['grid_builder_usage'], where='post', label='Grid Usage')
-    ax.step(x_vals, results['power_requested'], where='post', label='Battery Power')
+    ax.step(x_vals, results['actions_requested'], where='post', label='Battery Power')
     plt.ylabel('Power Flows (kW) & Price (EUR per MWh)')
     plt.xlabel('Time Step')
     plt.title("Time of Use Price and Power Flows")

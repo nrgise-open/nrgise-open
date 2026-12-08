@@ -3,7 +3,7 @@ for collection types, there is an article which describes the dependency between
 https://docs.python.org/3.9/library/collections.abc.html
 """
 
-from typing import Sequence, TypeVar, Union
+from typing import Any, Sequence, TypeVar, Union
 
 import numpy as np
 import pandas as pd
@@ -22,8 +22,9 @@ Bus = str
 # Signed power contributions of one component. Mapping from bus to the power contribution.
 PowerContribution = dict[Bus, float]
 
-# Mapping from label of controllable(s) to control action(s).
-ControlAction = dict[str, float]
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+# Component labels route commands; each component defines its own payload type.
+ControlAction = dict[str, Any]
 
 # Technically a `TimeSeries` must have a `pd.DateTimeIndex` which makes them a time series.
 TimeSeries = TypeVar("TimeSeries", pd.DataFrame, pd.Series)

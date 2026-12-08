@@ -3,10 +3,17 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from nrgise import BatchRun, Simulation
+from nrgise import BatchRun, EnergySystem, Simulation
 from nrgise.common.constants import HOURS_PER_YEAR
+from nrgise.components import Grid
 from nrgise.controllers import SelfConsumptionController
-from tests.helpers import build_energy_system_with_battery, build_profile_data
+from tests.helpers import (
+    DummyAction,
+    DummyActionController,
+    DummyControllable,
+    build_energy_system_with_battery,
+    build_profile_data,
+)
 
 
 class MyBatchRun(BatchRun):
@@ -78,3 +85,24 @@ def test_batch_run_writes_results_for_all_parameter_combinations():
 
         for trajectory_path in trajectory_paths:
             assert len(pd.read_csv(trajectory_path)) == HOURS_PER_YEAR
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class StructuredActionBatchRun(BatchRun):
+    def perform_single_simulation(self, parameters):
+        energy_system = EnergySystem(pd.date_range('2021-01-01', periods=1, freq='h'))
+        energy_system.add_components(DummyControllable(), Grid(label='grid'))
+        action = DummyAction(electricity=parameters['power'], heat=0.0)
+        results = Simulation(energy_system, DummyActionController({'unit': action})).run()
+        return results, {'parameters': parameters}
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+def test_batch_run_exports_structured_action_fields(tmp_path):
+    batch_run = StructuredActionBatchRun(
+        parameter_space={'power': [-2.0]}, result_directory_name=str(tmp_path), max_workers=1,
+    )
+    batch_run.run()
+    results = pd.read_csv(tmp_path / 'trajectories' / '0.csv')
+    assert results['actions_requested.electricity'].tolist() == [-2.0]
+    assert results['actions_requested.mode'].tolist() == ['active']

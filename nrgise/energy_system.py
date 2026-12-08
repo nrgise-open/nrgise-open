@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional, Type, TypeVar, cast
+from typing import Any, Dict, List, Optional, Type, TypeVar, cast
 
 import numpy as np
 import pandas as pd
@@ -111,15 +111,17 @@ class EnergySystem:
 
     def simulate_one_time_step(
             self,
-            action: ControlAction,
+            actions_requested: ControlAction,
     ) -> tuple[dict[str, PowerContribution], Optional[State], bool]:
         """
         This method is used by the `Simulation` and can be considered the core method which performs the simulation of
         the energy system. It executes:
 
-        1. The action is dispatched to the corresponding controllable
-            components. The actual power contribution is returned
-            (note that this can differ from the requested action due to physical constraints of the controllable components).
+        1. The action(s) is/are dispatched to the corresponding controllable
+            components. Each component interprets its command, enforces its
+            physical constraints, and returns its actual power contributions per bus.
+            For most components, the action is a requested power contribution.
+            The actual contribution may differ due to physical constraints.
         2. The time step is incremented. This time step update is propagated to all components which implement
             `TimeStepAwareMixin`
             (e.g. if they contain a data profile which must be stepped through)
@@ -131,7 +133,7 @@ class EnergySystem:
             State for next simulation step (or None if the simulation is done)
             Is the simulation done or not? Defined by if the time step exceeds the last time index of the EnergySystem.
         """
-        power_contribution_per_controllable = self._perform_action(action)
+        power_contribution_per_controllable = self._perform_action(actions_requested)
         simulation_done: bool = self._update_time(self._time_step + 1)
         next_state: Optional[State] = None if simulation_done else self._get_state()
         return power_contribution_per_controllable, next_state, simulation_done
@@ -165,25 +167,28 @@ class EnergySystem:
         self._time_index = target_date_time_index.to_numpy()
 
 
-    def _perform_action(self, action: dict[str, float]) -> dict[str, PowerContribution]:
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+    def _perform_action(self, actions_requested: ControlAction) -> dict[str, PowerContribution]:
         """
-        Forwards the actions to be done to the controllables which perform the action (most likely
-        storages). This causes a change in the EnergySystem (or at least in the controllable_components which received
-        the action - most likely the storages).
+        Route component-specific commands without interpreting their payloads.
 
         Args:
             action: Dict of actions to perform.
         Returns:
             Dict of power contributions from the controllables.
         """
-        if len(action) != len(self._controllable_components):
+        if len(actions_requested) != len(self._controllable_components):
             raise ValueError('Actions and Controllable Components must be of the same length. One action per '
                              'controllable component.')
+        unknown_labels = actions_requested.keys() - self._controllable_components.keys()
+        if unknown_labels:
+            raise KeyError(f'Unknown controllable component labels: {sorted(unknown_labels)}')
         power_contributions: dict[str, PowerContribution] = {}
-        for controllable_label, controllable_action in action.items():
+        for controllable_label, action in actions_requested.items():
             component = self._controllable_components[controllable_label]
-            controllable = cast(ControllableMixin, component)
-            power_contribution = controllable.set_power_contribution(controllable_action)
+            # Heterogeneous label routing erases the component-specific input type.
+            controllable = cast(ControllableMixin[Any], component)
+            power_contribution = controllable.apply_action(action)
             power_contributions[controllable_label] = power_contribution
 
         return power_contributions
@@ -212,8 +217,8 @@ class EnergySystem:
     def _set_controllable_components(self) -> None:
         """
         Sets the components of the `EnergySystem` which can be controlled and thus are able to receive and respond to
-        actions. All components which have a `set_power` attribute (or function) are set as `controllable` and
-        therefore receive actions.
+        actions. Components implementing `ControllableMixin` receive commands
+        through their `apply_action` method.
         """
         self._controllable_components = {
             component.label: component

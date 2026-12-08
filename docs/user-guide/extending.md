@@ -38,7 +38,7 @@ class MyComponent(ComponentABC):
 
 Mixins define optional capabilities. You can combine multiple mixins in one component.
 
-- `ControllableMixin` makes components receive a scalar requested power through `set_power_contribution(...)`. The component determines the affected buses and returns the power it actually contributed as a `PowerContribution` (power asked for via an action could differ from power returned, e.g. asking for power from an empty battery).
+- `ControllableMixin[ActionT]` makes components receive their own command type through `apply_action(...)`. A command can be a single value or a nested structure, such as a dictionary or dataclass. The component interprets its command, enforces constraints, and returns actual signed power in kW per bus as a `PowerContribution`. Command semantics belong to the component; bus contribution semantics belong to the framework.
 - `TimeStepAwareMixin` makes components be notified when the simulation advances to the next time step via `handle_time_step_update(...)`. This might be used for components having an internal data profile which needs to be advanced according to the new time step.
 - `DataProfileMixin` marks a component as having an associated data profile. Unlike the other mixins, it does not affect the simulation itself. Instead, it is used by utility functions and validation logic, for example to ensure that all data profiles in an `EnergySystem` have the same length or to enable `EnergySystem.stretch_time()`.
 - `ContributesToPowerBalanceMixin` makes components add their uncontrolled power contributions (kW) per named bus via `uncontrolled_power_contributions()` to the `State` in each time step.
@@ -53,7 +53,13 @@ Mixins define optional capabilities. You can combine multiple mixins in one comp
 
 ### Example: New Component
 
-The example below shows a controllable electric heater which dumps information into the system state (meaning the controller could perform actions based on the temperature_c).
+The example below shows a simplified electric heater controlled by an electrical
+power command (negative kW means consumption). It publishes its internal
+`temperature_c`, allowing a controller to use that state.
+
+For simplicity, this component consumes electricity and only changes its own
+internal state: it does not contribute to the heat bus. The temperature update
+is illustrative, not a physical thermal model.
 
 ```python
 from typing import Any
@@ -62,7 +68,7 @@ from nrgise import ELECTRICITY_BUS, PowerContribution
 from nrgise.components import ControllableMixin, PublishesStateMixin
 
 
-class ElectricHeater(ControllableMixin, PublishesStateMixin):
+class ElectricHeater(ControllableMixin[float], PublishesStateMixin):
     def __init__(self, label: str, initial_temperature_c: float = 20.0):
         self._label = label
         self._initial_temperature_c = initial_temperature_c
@@ -75,15 +81,11 @@ class ElectricHeater(ControllableMixin, PublishesStateMixin):
     def reset(self):
         self._temperature_c = self._initial_temperature_c
 
-    # Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
-    def set_power_contribution(self, power: float) -> PowerContribution:
-        # Positive = inject to system, negative = consume from system.
-        # A heater consumes power, so we limit to non-positive values.
-        assert power <= 0.0, "Heater can only consume power (negative values)."
-
-        # Very simple thermal model example.
-        self._temperature_c += (-power) * 0.01
-        return {ELECTRICITY_BUS: power}
+    def apply_action(self, requested_electrical_power: float) -> PowerContribution:
+        assert requested_electrical_power <= 0.0, "Heater can only consume power (negative values)."
+        self._temperature_c += (-requested_electrical_power) * 0.01
+        # No heat-bus contribution: only the internal temperature is updated.
+        return {ELECTRICITY_BUS: requested_electrical_power}
 
     def get_state(self) -> dict[str, Any]:
         return {
@@ -104,12 +106,12 @@ class ElectricHeater(ControllableMixin, PublishesStateMixin):
 
 Add a controller by implementing the `ControllerABC` abstract base class and its `get_action(state)` method.
 
-During simulation, the controller receives the current `State` in  each time step and return the power which should be 
-contributed to the energy system in this time step. Note that it is just a request to the *Controllable* component and the actual power contributed can be different.
+During simulation, the controller receives the current `State` and returns one Action composed of
+a command per controllable component.
 
 Whenever `get_action(state)` is called, it returns: 
 
-- A dict mapping `controllable_label -> requested power contribution in kW`. The controllable, not the controller, determines which bus receives the applied contribution.
+- A mapping from `controllable_label` to the component's command (for example a float or dataclass). The controllable determines which buses receive actual power contributions.
 - Optional additional information, which is stored in simulation results.
 
 ### Minimal example:
@@ -148,8 +150,8 @@ class MyController(ControllerABC):
     `EnergySystem`.
 - Ensure action count matches number of controllables
     (one action per controllable).
-- Remember that requested power and actually applied power can differ due to
-    component constraints.
+- Remember that requested power (by a action) and actually applied power of the component 
+    can differ due to component constraints.
 
 ## Injecting Custom Logic into the Simulation Flow
 

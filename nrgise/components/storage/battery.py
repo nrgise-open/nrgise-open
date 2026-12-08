@@ -43,14 +43,21 @@ class Battery(StorageABC):
         self._efficiency_discharge = efficiency_discharge
         self._power_bus = power_bus
 
-    # Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
-    def set_power_contribution(self, power: float) -> PowerContribution:
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+    def apply_action(self, requested_power_contribution: float) -> PowerContribution:
         """
         Tries to apply requested power contribution (kW).
 
         1. Power limits are enforced.
         2. The state of charge is updated according to the applied power and the storage's capacity and efficiency.
         3. Power which was actually applied is returned.
+
+        Args:
+            requested_power_contribution: Signed power in kW. Positive
+                discharges the battery; negative charges it.
+
+        Returns:
+            Actual signed power contributed to the configured bus in kW.
 
         """
         capacity = self._capacity
@@ -59,7 +66,7 @@ class Battery(StorageABC):
         efficiency_discharge = self._efficiency_discharge
         time_delta_h = self._time_delta_seconds / 3600
 
-        power = super()._enforce_power_limit(power, self.nom_power)
+        power = super()._enforce_power_limit(requested_power_contribution, self.nom_power)
 
         if power > 0 and capacity != 0:  # Discharge
             virtual_soc = soc - 1 / efficiency_discharge * power * time_delta_h / capacity

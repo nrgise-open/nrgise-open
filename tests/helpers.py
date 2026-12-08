@@ -1,3 +1,5 @@
+from dataclasses import dataclass, field
+from enum import Enum
 from typing import Optional, Sequence
 
 import pandas as pd
@@ -5,7 +7,50 @@ import pandas as pd
 from nrgise import EnergySystem
 from nrgise.common.constants import ELECTRICITY_BUS
 from nrgise.common.state import State
-from nrgise.components import Battery, ChargePoint, Grid, PowerProfile
+from nrgise.common.types import ControlAction, PowerContribution
+from nrgise.components import Battery, ChargePoint, ControllableMixin, Grid, PowerProfile
+from nrgise.controllers import ControllerABC
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+@dataclass
+class DummyAction:
+    electricity: float
+    heat: float
+    details: dict = field(default_factory=dict)
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class DummyControllable(ControllableMixin[DummyAction]):
+    """Test routing and recording independently of a device's physics."""
+
+    def __init__(self, mutate_action: bool = False):
+        self.mutate_action = mutate_action
+        self.received_action: Optional[DummyAction] = None
+
+    @property
+    def label(self) -> str:
+        return 'dummy_component'
+
+    def reset(self) -> None:
+        self.received_action = None
+
+    def apply_action(self, action: DummyAction) -> PowerContribution:
+        self.received_action = action
+        contribution = {'electricity': action.electricity, 'heat': action.heat}
+        if self.mutate_action:
+            action.electricity = 0.0
+            action.details['values'].append(99)
+        return contribution
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class DummyActionController(ControllerABC):
+    def __init__(self, actions: ControlAction):
+        self.actions = actions
+
+    def get_action(self, state: State) -> tuple[ControlAction, None]:  # noqa: ARG002
+        return self.actions, None
 
 
 def build_profile_data(

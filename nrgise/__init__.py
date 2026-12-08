@@ -1,3 +1,4 @@
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 # Submodules
 from nrgise import components, controllers, economics, forecasters
 
@@ -5,6 +6,7 @@ from nrgise import components, controllers, economics, forecasters
 from nrgise.common import (
     ELECTRICITY_BUS,
     Bus,
+    ControlAction,
     PowerContribution,
     State,
     calculate_simulation_length_in_hours,
@@ -20,6 +22,7 @@ from nrgise.simulator.simulation import Simulation
 __all__ = [ # noqa: RUF022
     "BatchRun",
     "Bus",
+    "ControlAction",
     # core
     "EnergySystem",
     "ELECTRICITY_BUS",

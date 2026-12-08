@@ -82,7 +82,8 @@ class SelfConsumptionPeakShavingParallelController(ControllerABC):
         # 1. Do self consumption optimisation using the virtual self consumption storage
         required_self_consumption_power, _ = self._self_consumption_controller.get_action(state)
         # Accessing 0 element as returned power is always an array
-        self_consumption_contribution = self._virtual_self_consumption_battery.set_power_contribution(
+        # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+        self_consumption_contribution = self._virtual_self_consumption_battery.apply_action(
             sum(required_self_consumption_power.values()))
         self_consumption_power_applied = self_consumption_contribution[
             self._virtual_self_consumption_battery.power_bus
@@ -109,7 +110,8 @@ class SelfConsumptionPeakShavingParallelController(ControllerABC):
         # 3. Do Peak shaving using virtual peak shaving storge
         required_peak_shaving_power, _ = self._peak_shaving_controller.get_action(virtual_state)
         total_required_peak_shaving_power = sum(required_peak_shaving_power.values())
-        peak_shaving_contribution = self._virtual_peak_shaving_battery.set_power_contribution(
+        # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+        peak_shaving_contribution = self._virtual_peak_shaving_battery.apply_action(
             total_required_peak_shaving_power)
         peak_shaving_power_applied = peak_shaving_contribution[
             self._virtual_peak_shaving_battery.power_bus

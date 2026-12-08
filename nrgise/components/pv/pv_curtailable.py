@@ -12,7 +12,8 @@ from nrgise.components.capabilities.time_step_aware_mixin import TimeStepAwareMi
 from nrgise.components.pv.pv import check_pv_profile
 
 
-class PvCurtailable(DataProfileMixin, ControllableMixin, PublishesStateMixin, TimeStepAwareMixin):
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class PvCurtailable(DataProfileMixin, ControllableMixin[float], PublishesStateMixin, TimeStepAwareMixin):
     """
     Curtailable and therefore controllable photovoltaic (PV) system with a predefined generation power profile (kW).
 
@@ -59,10 +60,12 @@ class PvCurtailable(DataProfileMixin, ControllableMixin, PublishesStateMixin, Ti
         """
         return {'generation': self._data_profile[self._time_step]}
 
-    def set_power_contribution(self, power: float) -> PowerContribution:
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+    def apply_action(self, requested_power_contribution: float) -> PowerContribution:
+        """Request non-negative PV generation in kW, bounded by the profile."""
         max_power_generation = float(self._data_profile[self._time_step])
         # Variable production is limited to power of profile, but must be positive
-        applied_power = max(0.0, min(max_power_generation, power))
+        applied_power = max(0.0, min(max_power_generation, requested_power_contribution))
         return {self._power_bus: applied_power}
 
     @property

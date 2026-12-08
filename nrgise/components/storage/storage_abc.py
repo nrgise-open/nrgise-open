@@ -6,7 +6,8 @@ from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 from nrgise.components.capabilities.publishes_state_mixin import PublishesStateMixin
 
 
-class StorageABC(ControllableMixin, PublishesStateMixin, ABC):
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class StorageABC(ControllableMixin[float], PublishesStateMixin, ABC):
     """
     Base class for storage components.
     """
@@ -41,13 +42,14 @@ class StorageABC(ControllableMixin, PublishesStateMixin, ABC):
         pass
 
     @abstractmethod
-    def set_power_contribution(self, power: float) -> PowerContribution:
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+    def apply_action(self, requested_power_contribution: float) -> PowerContribution:
         """
         Sets the power (kW) of the storage during the upcoming simulated time step.
         Positive values cause a discharge of the storage, whereas negative values cause a charge.
 
         Args:
-            power: The amount of power (kW) to charge or discharge. Positive = discharge; Negative = charge.
+            requested_power_contribution: Requested power (kW). Positive = discharge; negative = charge.
         Returns:
             Actual power charged or discharged by the storage on its power bus.
         """

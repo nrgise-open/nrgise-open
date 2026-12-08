@@ -69,8 +69,10 @@ class AgingLinearCapacityWrapper(StorageWrapperABC):
         self._calendric_soh_loss = 0.0
         self._replace_storage_when_eol_reached = replace_storage_when_eol_reached
 
-    def set_power_contribution(self, power: float) -> PowerContribution:
-        power_contribution = self.storage.set_power_contribution(power)
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+    def apply_action(self, requested_power_contribution: float) -> PowerContribution:
+        """Apply signed storage power in kW and account for the resulting aging."""
+        power_contribution = self.storage.apply_action(requested_power_contribution)
         applied_power = power_contribution[self.power_bus]
         self._equivalent_cycles += calc_equivalent_cycle(
             power=applied_power,

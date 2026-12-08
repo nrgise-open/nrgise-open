@@ -13,7 +13,8 @@ from nrgise.components.capabilities.time_step_aware_mixin import TimeStepAwareMi
 from nrgise.components.storage.battery import Battery
 
 
-class ChargePoint(DataProfileMixin, ControllableMixin, PublishesStateMixin, TimeStepAwareMixin):
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class ChargePoint(DataProfileMixin, ControllableMixin[float], PublishesStateMixin, TimeStepAwareMixin):
     """
     This class implements a charge point for electric vehicles.
     If an electric vehicle is connected to the charge point, it will show a
@@ -130,7 +131,8 @@ class ChargePoint(DataProfileMixin, ControllableMixin, PublishesStateMixin, Time
         self._electric_vehicle = None
         self._time_step = None
 
-    def set_power_contribution(self, power: float) -> PowerContribution:
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+    def apply_action(self, requested_power_contribution: float) -> PowerContribution:
         """Set the requested power contribution of the connected EV.
 
         Negative power values represent EV charging, while positive values
@@ -139,16 +141,18 @@ class ChargePoint(DataProfileMixin, ControllableMixin, PublishesStateMixin, Time
         the EV battery.
 
         Args:
-            power: Requested power contribution.
+            requested_power_contribution: Signed power in kW; negative charges,
+                positive discharges the connected EV.
 
         Returns:
             The actual power contribution accepted by the EV battery, or a zero
             contribution on the configured bus if no EV is connected.
         """
         if self._electric_vehicle_connected():
-            charge_power = _enforce_charge_limits(power, self._max_discharge_power, self._max_charge_power)
+            charge_power = _enforce_charge_limits(
+                requested_power_contribution, self._max_discharge_power, self._max_charge_power)
             # data_profile is always a pd.Dataframe, that is why types are ignored
-            ev_contribution = self._electric_vehicle.set_power_contribution(charge_power)  # type: ignore
+            ev_contribution = self._electric_vehicle.apply_action(charge_power)  # type: ignore
             applied_power = ev_contribution[self._electric_vehicle.power_bus]  # type: ignore
             return {self._power_bus: applied_power}
         return {self._power_bus: 0.0}

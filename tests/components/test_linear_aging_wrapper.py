@@ -1,4 +1,4 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 import numpy as np
 import pandas as pd
 import pytest
@@ -18,7 +18,7 @@ def test_calendric_aging_only(simulation_time_days, expected):
     aging_storage = AgingLinearCapacityWrapper(storage=storage, lifetime_in_years=1, max_cycles=100, eol=0.8)
 
     for _ in range(int(simulation_time_days)):
-        aging_storage.set_power_contribution(0)
+        aging_storage.apply_action(0)
 
     state = aging_storage.get_state()
     assert aging_storage.soh == pytest.approx(expected, abs=0.01)
@@ -36,8 +36,8 @@ def test_cyclic_aging_only(cycles, expected):
     aging_storage = AgingLinearCapacityWrapper(storage=storage, lifetime_in_years=np.inf, max_cycles=10, eol=0.8)
 
     for _ in range(int(cycles)):
-        aging_storage.set_power_contribution(-1000)
-        aging_storage.set_power_contribution(1000)
+        aging_storage.apply_action(-1000)
+        aging_storage.apply_action(1000)
 
     state = aging_storage.get_state()
     assert aging_storage.equivalent_cycles == pytest.approx(cycles, abs=0.0001)
@@ -51,8 +51,8 @@ def test_combined_aging():
                                            initial_soc=0, label='')
     aging_storage = AgingLinearCapacityWrapper(storage=storage, lifetime_in_years=10, max_cycles=10, eol=0.8)
     for _ in range(5):
-        aging_storage.set_power_contribution(-1000)
-        aging_storage.set_power_contribution(1000)
+        aging_storage.apply_action(-1000)
+        aging_storage.apply_action(1000)
     state = aging_storage.get_state()
     assert state['calendaric_soh_loss'] == pytest.approx(0.1, abs=0.01)
     assert state['cycling_soh_loss'] == pytest.approx(0.1, abs=0.01)
@@ -113,8 +113,8 @@ def test_equivalent_cycles():
                                                eol=0.7)
 
     for _i in range(load_deload_cicles):
-        aging_storage.set_power_contribution(100)  # discharge
-        aging_storage.set_power_contribution(-100)  # charge
+        aging_storage.apply_action(100)  # discharge
+        aging_storage.apply_action(-100)  # charge
 
     assert aging_storage.equivalent_cycles == load_deload_cicles
 
@@ -133,8 +133,8 @@ def test_soh_when_max_cycles_complete(replace_storage):
                                                replace_storage_when_eol_reached=replace_storage)
 
     for _ in range(max_cycles):
-        aging_storage.set_power_contribution(-100)  # charge
-        aging_storage.set_power_contribution(100)  # discharge
+        aging_storage.apply_action(-100)  # charge
+        aging_storage.apply_action(100)  # discharge
 
     if replace_storage:
         assert aging_storage.soh == 1
@@ -151,8 +151,8 @@ def test_battery_reset():
     aging_storage = AgingLinearCapacityWrapper(storage=storage, lifetime_in_years=1, max_cycles=100, eol=0.7)
 
     for _ in range(10):
-        aging_storage.set_power_contribution(10)
-        aging_storage.set_power_contribution(-10)
+        aging_storage.apply_action(10)
+        aging_storage.apply_action(-10)
     aging_storage.reset()
     assert storage.soc == 0.4
     assert aging_storage.soh == 1

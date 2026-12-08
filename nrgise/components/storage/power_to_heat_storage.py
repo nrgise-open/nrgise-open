@@ -7,7 +7,7 @@ from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 from nrgise.components.capabilities.publishes_state_mixin import PublishesStateMixin
 
 
-class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
+class PowerToHeatStorage(ControllableMixin[float], PublishesStateMixin):
     """
     Electrical-to-thermal conversion with an integrated thermal reservoir.
 
@@ -89,12 +89,12 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
         self._heat_bus = heat_bus
 
     # Assisted-by: GitHub Copilot:GPT-6.1 Sol
-    def set_power_contribution(self, power: float) -> PowerContribution:
+    def apply_action(self, requested_power_contribution: float) -> PowerContribution:
         """
         Apply a signed action and update the thermal state of charge.
 
         Args:
-            power: Negative: requested electrical input in kW. Positive: requested
+            requested_power_contribution: Negative: requested electrical input in kW. Positive: requested
                 thermal output in kW. Zero leaves the state of charge unchanged.
 
         Returns:
@@ -125,20 +125,20 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
 
         Confidence Level: High
         """
-        if not isfinite(power):
-            raise ValueError("`power` must be finite.")
+        if not isfinite(requested_power_contribution):
+            raise ValueError("`requested_power_contribution` must be finite.")
 
         contributions = {self._electricity_bus: 0.0, self._heat_bus: 0.0}
-        if self._capacity == 0 or power == 0:
+        if self._capacity == 0 or requested_power_contribution == 0:
             return contributions
 
         time_delta_h = self._time_delta_seconds / 3600
-        if power < 0:
+        if requested_power_contribution < 0:
             available_power = (
                 (1 - self._soc) * self._capacity
                 / time_delta_h / self._cop / self._efficiency_charge
             )
-            applied_power = min(-power, self._nom_power_charge, available_power)
+            applied_power = min(-requested_power_contribution, self._nom_power_charge, available_power)
             if applied_power == available_power:
                 self._soc = 1.0
             else:
@@ -149,7 +149,7 @@ class PowerToHeatStorage(ControllableMixin, PublishesStateMixin):
             contributions[self._electricity_bus] = -applied_power
         else:
             available_power = self._soc * self._capacity * self._efficiency_discharge / time_delta_h
-            applied_power = min(power, self._nom_power_discharge, available_power)
+            applied_power = min(requested_power_contribution, self._nom_power_discharge, available_power)
             if applied_power == available_power:
                 self._soc = 0.0
             else:

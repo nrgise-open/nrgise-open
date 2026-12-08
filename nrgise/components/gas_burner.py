@@ -2,7 +2,9 @@
 from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 
-class GasBurner(ControllableMixin):
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class GasBurner(ControllableMixin[float]):
     """
     Convert controlled fuel input into heat on a heat bus.
 
@@ -33,7 +35,8 @@ class GasBurner(ControllableMixin):
         self._heat_bus = heat_bus
         self.reset()
 
-    def set_power_contribution(self, power: float) -> PowerContribution:
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+    def apply_action(self, requested_fuel_power: float) -> PowerContribution:
         """
         Caution: Generated methodological logic; verification needed.
 
@@ -54,15 +57,15 @@ class GasBurner(ControllableMixin):
         Confidence Level: High
 
         Args:
-            power: Requested non-negative fuel input power in kW.
+            requested_fuel_power: Requested non-negative fuel input power in kW.
 
         Returns:
             Actual positive thermal contribution to the heat bus in kW.
         """
-        if power < 0:
+        if requested_fuel_power < 0:
             raise ValueError("Gas burner input power must be non-negative.")
 
-        self._fuel_input_power = min(power, self._gas_burner_size)
+        self._fuel_input_power = min(requested_fuel_power, self._gas_burner_size)
         self._thermal_output_power = self._fuel_input_power * self._efficiency
         self._loss_power = self._fuel_input_power - self._thermal_output_power
 

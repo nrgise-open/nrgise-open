@@ -1,3 +1,4 @@
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from nrgise.common.constants import ELECTRICITY_BUS
 from nrgise.common.helper import (
     calculate_simulation_length_in_hours,
@@ -9,6 +10,7 @@ from nrgise.common.helper import (
 from nrgise.common.state import State
 from nrgise.common.types import (
     Bus,
+    ControlAction,
     GenericSequence,
     PowerContribution,
     UnivariateSequence,
@@ -17,6 +19,7 @@ from nrgise.common.types import (
 __all__ = [
     "ELECTRICITY_BUS",
     "Bus",
+    "ControlAction",
     "GenericSequence",
     "PowerContribution",
     "State",
