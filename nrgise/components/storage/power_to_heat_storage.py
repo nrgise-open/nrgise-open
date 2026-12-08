@@ -1,5 +1,8 @@
 # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+# Caution: Not yet checked after generation.
+from dataclasses import dataclass
 from math import isfinite
+from typing import Literal
 
 from nrgise.common.constants import ELECTRICITY_BUS
 from nrgise.common.types import Bus, PowerContribution
@@ -7,17 +10,36 @@ from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 from nrgise.components.capabilities.publishes_state_mixin import PublishesStateMixin
 
 
-class PowerToHeatStorage(ControllableMixin[float], PublishesStateMixin):
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+@dataclass(frozen=True)
+class PowerToHeatStorageAction:
+    """Request one exclusive operation for a complete simulation step.
+
+    Args:
+        mode: ``direct`` supplies converted heat directly to the heat bus;
+            ``charge`` stores converted heat; ``discharge`` supplies stored heat.
+        power_kw: Non-negative requested electrical input for ``direct`` and
+            ``charge``, or delivered thermal output for ``discharge``. Zero is idle.
+            The receiving component validates the action and limits actual power.
+    """
+
+    mode: Literal["direct", "charge", "discharge"]
+    power_kw: float
+
+
+class PowerToHeatStorage(ControllableMixin[PowerToHeatStorageAction], PublishesStateMixin):
     """
     Electrical-to-thermal conversion with an integrated thermal reservoir.
 
-    A negative action consumes electrical power to store heat. A positive
-    action releases stored heat to the heat bus. The component does not feed
-    electricity back to the electrical bus or supply heat while charging.
+    Each action selects direct heating, tank charging, or tank discharging.
+    These operations are mutually exclusive within a time step. Direct heating
+    bypasses the tank and its efficiencies without changing its state of charge.
+    The component never feeds electricity back to the electrical bus.
 
     Args:
         label: Unique component identifier within the energy system.
-        nom_power_charge: Maximum electrical charging input in kW, non-negative.
+        nom_power_charge: Maximum electrical converter input in kW for both
+            direct heating and tank charging, non-negative.
         nom_power_discharge: Maximum thermal discharge output in kW, non-negative.
         capacity: Thermal storage capacity in kWh, non-negative. Zero disables storage.
         time_delta_seconds: Positive duration of one time step. Must match the simulation interval.
@@ -32,7 +54,10 @@ class PowerToHeatStorage(ControllableMixin[float], PublishesStateMixin):
 
     Note:
         This idealized reservoir has no standing losses, temperature dependence,
-        stratification, direct heat bypass, or simultaneous charging/discharging.
+        stratification, or simultaneous operations. Direct heating assumes a
+        bypass from the shared converter to the heat bus; the tank discharge
+        power limit does not constrain this bypass. Direct heating remains
+        available with zero tank capacity.
         It intentionally does not implement the single-bus `StorageABC` and is
         not supported by battery aging wrappers or electricity-only MPC models.
         Controllers must account for the different buses and power units.
@@ -89,56 +114,76 @@ class PowerToHeatStorage(ControllableMixin[float], PublishesStateMixin):
         self._heat_bus = heat_bus
 
     # Assisted-by: GitHub Copilot:GPT-6.1 Sol
-    def apply_action(self, requested_power_contribution: float) -> PowerContribution:
+    def apply_action(self, action: PowerToHeatStorageAction) -> PowerContribution:
         """
-        Apply a signed action and update the thermal state of charge.
+        Apply one operating mode, limiting power and updating tank energy.
 
         Args:
-            requested_power_contribution: Negative: requested electrical input in kW. Positive: requested
-                thermal output in kW. Zero leaves the state of charge unchanged.
+            action: Mode and non-negative power request. Direct and charge modes
+                request electrical input; discharge requests thermal output, in kW.
 
         Returns:
             Actual contributions for both buses. Charging returns negative
             electricity and zero heat; discharging returns zero electricity
-            and positive heat. Power and energy limits may reduce the action.
+            and positive heat. Direct heating returns negative electricity and
+            positive heat. Power and energy limits may reduce the request.
 
         Raises:
-            ValueError: If the requested power is not finite. State is left unchanged.
+            TypeError: If the payload is not a PowerToHeatStorageAction.
+            ValueError: If the mode is unknown or power is negative or not finite.
+                Invalid actions leave the state unchanged.
 
         Caution: Generated methodological logic; verification needed.
 
         Method summary:
+                - Select exactly one operation: direct heating, charging, or discharging.
         - Bound electrical charging and thermal discharging by directional
           power limits and the thermal reservoir's remaining energy/headroom.
         - Update stored energy using COP and separate conversion losses.
+                - Direct heating converts bounded electrical input using COP only.
 
         Reasoning:
         - Energy accounting in kWh thermal matches the reservoir capacity.
         - Charging stores electrical input times COP times charging efficiency;
           discharging withdraws thermal output divided by discharge efficiency.
+                - The direct bypass uses the same converter rating but neither enters
+                    nor leaves the tank, so tank efficiencies and limits do not apply.
 
         Assumptions and Limitations:
         - Power, COP and efficiencies are constant during each time step.
         - COP above one includes environmental heat not modeled as a bus.
-        - No standing losses, temperature model, heat bypass or simultaneous
-          charging/discharging; one call represents one complete time step.
+        - A direct converter-to-heat-bus bypass is assumed, including when tank
+          capacity is zero. Its heat output has no separate nominal limit.
+        - No standing losses, temperature model or simultaneous operations;
+          one call represents one complete time step.
 
-        Confidence Level: High
+        Confidence Level: Medium
         """
-        if not isfinite(requested_power_contribution):
-            raise ValueError("`requested_power_contribution` must be finite.")
+        if not isinstance(action, PowerToHeatStorageAction):
+            raise TypeError("Expected PowerToHeatStorageAction.")
+        if action.mode not in ("direct", "charge", "discharge"):
+            raise ValueError("`mode` must be 'direct', 'charge', or 'discharge'.")
+        if not isfinite(action.power_kw) or action.power_kw < 0:
+            raise ValueError("`power_kw` must be finite and non-negative.")
 
         contributions = {self._electricity_bus: 0.0, self._heat_bus: 0.0}
-        if self._capacity == 0 or requested_power_contribution == 0:
+        if action.power_kw == 0:
+            return contributions
+        if action.mode == "direct":
+            applied_power = min(action.power_kw, self._nom_power_charge)
+            contributions[self._electricity_bus] = -applied_power
+            contributions[self._heat_bus] = applied_power * self._cop
+            return contributions
+        if self._capacity == 0:
             return contributions
 
         time_delta_h = self._time_delta_seconds / 3600
-        if requested_power_contribution < 0:
+        if action.mode == "charge":
             available_power = (
                 (1 - self._soc) * self._capacity
                 / time_delta_h / self._cop / self._efficiency_charge
             )
-            applied_power = min(-requested_power_contribution, self._nom_power_charge, available_power)
+            applied_power = min(action.power_kw, self._nom_power_charge, available_power)
             if applied_power == available_power:
                 self._soc = 1.0
             else:
@@ -149,7 +194,7 @@ class PowerToHeatStorage(ControllableMixin[float], PublishesStateMixin):
             contributions[self._electricity_bus] = -applied_power
         else:
             available_power = self._soc * self._capacity * self._efficiency_discharge / time_delta_h
-            applied_power = min(requested_power_contribution, self._nom_power_discharge, available_power)
+            applied_power = min(action.power_kw, self._nom_power_discharge, available_power)
             if applied_power == available_power:
                 self._soc = 0.0
             else:
