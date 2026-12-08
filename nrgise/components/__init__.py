@@ -17,8 +17,6 @@ from nrgise.components.pv import Pv, PvCurtailable
 from nrgise.components.storage import (
     AgingLinearCapacityWrapper,
     Battery,
-    PowerToHeatStorage,
-    PowerToHeatStorageAction,
     StorageABC,
     StorageWrapperABC,
 )
@@ -37,8 +35,6 @@ __all__ = [
     "Load",
     "PowerProfile",
     "PowerToHeat",
-    "PowerToHeatStorage",
-    "PowerToHeatStorageAction",
     "PublishesStateMixin",
     "Pv",
     "PvCurtailable",
