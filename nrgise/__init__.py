@@ -1,4 +1,3 @@
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 # Submodules
 from nrgise import components, controllers, economics, forecasters
 

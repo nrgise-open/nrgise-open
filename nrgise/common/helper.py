@@ -51,7 +51,7 @@ def flatten_dict(d: dict, parent_key: str = '', sep: str = '.') -> dict:
 
 # Assisted-by: GitHub Copilot:GPT-6.1 Sol
 def action_to_result(action: object, path: str) -> object:
-    """Copy command fields into plain result values without interpreting them.
+    """Copy action fields into plain result values without interpreting them.
 
     Dataclasses and string-keyed mappings become dictionaries. Enums use their
     values, NumPy scalars become Python scalars, and lists/tuples become lists.

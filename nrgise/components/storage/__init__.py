@@ -1,4 +1,3 @@
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from nrgise.components.storage.aging_linear_capacity_wrapper import AgingLinearCapacityWrapper
 from nrgise.components.storage.battery import Battery
 from nrgise.components.storage.storage_abc import StorageABC

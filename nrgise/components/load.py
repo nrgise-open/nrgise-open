@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 import warnings
 
 from nrgise.common.constants import ELECTRICITY_BUS
@@ -16,7 +15,7 @@ def _warn_if_profile_sum_is_positive(power_profile: UnivariateSequence, unit: st
 # Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 class Load(PowerProfile):
     """
-    An electrical load whose demand values are negative and expressed in kW.
+    A more concrete implementation of `PowerProfile` which represents a load (values per time step in kW).
 
     Args:
         power_profile: An electrical demand profile in kW. Values are usually negative.

@@ -56,6 +56,7 @@ class PowerToHeat(ControllableMixin[float]):
 
     def reset(self) -> None:
         """Reset the stateless component."""
+        pass
 
     @property
     def label(self) -> str:

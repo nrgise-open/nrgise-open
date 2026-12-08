@@ -14,15 +14,12 @@ UnivariateSequence = Union[pd.Series, Sequence, np.ndarray]
 GenericMath = TypeVar("GenericMath", float, np.ndarray, pd.Series)  # all data that allows e.g. to write x = x / 100
 MathSequence = TypeVar("MathSequence", np.ndarray, pd.Series)
 
-
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 # Semantic type alias for power bus identifiers.
 Bus = str
 
 # Signed power contributions of one component. Mapping from bus to the power contribution.
 PowerContribution = dict[Bus, float]
 
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 # Component labels route commands; each component defines its own payload type.
 ControlAction = dict[str, Any]
 

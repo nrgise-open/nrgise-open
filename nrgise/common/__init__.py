@@ -1,4 +1,3 @@
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from nrgise.common.constants import ELECTRICITY_BUS
 from nrgise.common.helper import (
     calculate_simulation_length_in_hours,

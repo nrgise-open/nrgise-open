@@ -11,7 +11,6 @@ class ControllerABC(ABC):
     """
 
     @abstractmethod
-    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
     def get_action(self, state: State) -> Tuple[ControlAction, Any]:
         """
         Return one command per controllable component in the energy system.

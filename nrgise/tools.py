@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Tuple

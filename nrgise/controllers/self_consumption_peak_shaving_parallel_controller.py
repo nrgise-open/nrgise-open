@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 from typing import Any, Dict, Tuple
 
 from nrgise.common.constants import ELECTRICITY_BUS

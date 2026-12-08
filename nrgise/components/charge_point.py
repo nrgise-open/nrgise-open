@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 import math
 from typing import Any, Optional
 
@@ -145,8 +144,8 @@ class ChargePoint(DataProfileMixin, ControllableMixin[float], PublishesStateMixi
                 positive discharges the connected EV.
 
         Returns:
-            The actual power contribution accepted by the EV battery, or a zero
-            contribution on the configured bus if no EV is connected.
+            The actual power contribution accepted by the EV battery, or ``0``
+            if no EV is connected.
         """
         if self._electric_vehicle_connected():
             charge_power = _enforce_charge_limits(

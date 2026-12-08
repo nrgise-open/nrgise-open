@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 from nrgise.components.capabilities.contributes_to_power_balance_mixin import (
     ContributesToPowerBalanceMixin,
 )

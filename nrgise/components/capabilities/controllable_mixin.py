@@ -8,7 +8,6 @@ from nrgise.components.component_abc import ComponentABC
 ActionT = TypeVar('ActionT', contravariant=True)
 
 
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 class ControllableMixin(ComponentABC, Generic[ActionT], ABC):
     """
     Receive component-specific commands from a `ControllerABC`.
@@ -21,9 +20,9 @@ class ControllableMixin(ComponentABC, Generic[ActionT], ABC):
     @abstractmethod
     def apply_action(self, action: ActionT) -> PowerContribution:
         """
-        Apply a command for the current time step and update internal state.
+        Apply an action for the current time step and update internal state.
 
-        The component defines and validates the command's meaning and enforces
+        The component defines and validates the actions meaning and enforces
         its physical constraints. The returned powers describe the actual
         interaction with the buses, not necessarily the requested command.
 
@@ -32,7 +31,7 @@ class ControllableMixin(ComponentABC, Generic[ActionT], ABC):
                 are defined by the receiving component.
 
         Returns:
-            Actual power per bus in kW. Positive values supply a bus;
+            Actual power contribution per bus in kW. Positive values supply a bus;
             negative values consume power from it. The component determines
             which buses receive contributions.
         """

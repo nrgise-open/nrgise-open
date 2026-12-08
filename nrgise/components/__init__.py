@@ -1,5 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from nrgise.components.capabilities import (
     ContributesToPowerBalanceMixin,
     ControllableMixin,

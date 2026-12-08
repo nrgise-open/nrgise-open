@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Union
 
@@ -18,11 +17,6 @@ class SimulationStepResult:
     """
     Contains all information of a single simulation step.
     Will be used to store simulation results later.
-
-    `actions_requested` contains detached command field values keyed by
-    component label. Dataclasses are recorded as dictionaries, not live objects.
-    The label is omitted only in DataFrame output when there is one controllable.
-    `power_applied` contains actual bus power contributions in kW.
     """
     time_step: int
     date_time: pd.Timestamp

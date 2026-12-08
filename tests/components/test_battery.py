@@ -1,4 +1,3 @@
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 import pytest
 
 from nrgise import ELECTRICITY_BUS

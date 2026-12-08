@@ -186,7 +186,6 @@ class EnergySystem:
         power_contributions: dict[str, PowerContribution] = {}
         for controllable_label, action in actions_requested.items():
             component = self._controllable_components[controllable_label]
-            # Heterogeneous label routing erases the component-specific input type.
             controllable = cast(ControllableMixin[Any], component)
             power_contribution = controllable.apply_action(action)
             power_contributions[controllable_label] = power_contribution

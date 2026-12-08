@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 from nrgise.common.constants import ELECTRICITY_BUS
 from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.storage.storage_abc import StorageABC
@@ -57,7 +56,7 @@ class Battery(StorageABC):
                 discharges the battery; negative charges it.
 
         Returns:
-            Actual signed power contributed to the configured bus in kW.
+            Actual signed power contributed in kW.
 
         """
         capacity = self._capacity
