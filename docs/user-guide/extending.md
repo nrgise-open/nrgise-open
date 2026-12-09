@@ -38,7 +38,7 @@ class MyComponent(ComponentABC):
 
 Mixins define optional capabilities. You can combine multiple mixins in one component.
 
-- `ControllableMixin[ActionT]` makes components receive their own command type through `apply_action(...)`. A command can be a single value or a nested structure, such as a dictionary or dataclass. The component interprets its command, enforces constraints, and returns actual signed power in kW per bus as a `PowerContribution`. Command semantics belong to the component; bus contribution semantics belong to the framework.
+- `ControllableMixin[ActionT]` makes components receive an action through `apply_action(...)`. The action can be different types such as a single value (e.g. float, bool) or a nested structure, such as a dictionary or dataclass. The component carries out the action (e.g. charging or discharging a battery) and returns the resulting power exchanged with each bus as a `PowerContribution`, expressed in signed kW (positive for supply, negative for consumption). Note that interpretation of an Action belong to the component, but interpretation of bus power contribution belongs to the framework (it is always power in kW per bus).
 - `TimeStepAwareMixin` makes components be notified when the simulation advances to the next time step via `handle_time_step_update(...)`. This might be used for components having an internal data profile which needs to be advanced according to the new time step.
 - `DataProfileMixin` marks a component as having an associated data profile. Unlike the other mixins, it does not affect the simulation itself. Instead, it is used by utility functions and validation logic, for example to ensure that all data profiles in an `EnergySystem` have the same length or to enable `EnergySystem.stretch_time()`.
 - `ContributesToPowerBalanceMixin` makes components add their uncontrolled power contributions (kW) per named bus via `uncontrolled_power_contributions()` to the `State` in each time step.
@@ -53,8 +53,8 @@ Mixins define optional capabilities. You can combine multiple mixins in one comp
 
 ### Example: New Component
 
-The example below shows a simplified electric heater controlled by an electrical
-power command (negative kW means consumption). It publishes its internal
+The example below shows a simplified electric heater controlled by an action interpreted as 
+electrical power command (negative kW means consumption which causes heating). It publishes its internal
 `temperature_c`, allowing a controller to use that state.
 
 For simplicity, this component consumes electricity and only changes its own
@@ -107,11 +107,12 @@ class ElectricHeater(ControllableMixin[float], PublishesStateMixin):
 Add a controller by implementing the `ControllerABC` abstract base class and its `get_action(state)` method.
 
 During simulation, the controller receives the current `State` and returns one Action composed of
-a command per controllable component.
+a subaction per controllable component.
 
 Whenever `get_action(state)` is called, it returns: 
 
-- A mapping from `controllable_label` to the component's command (for example a float or dataclass). The controllable determines which buses receive actual power contributions.
+- A mapping (dict) from `controllable_label` to the component's subaction (for example a float or dataclass). The controllable component 
+    determines which buses receive actual power contributions.
 - Optional additional information, which is stored in simulation results.
 
 ### Minimal example:

@@ -96,6 +96,8 @@ class Simulation:
             power_balance_per_bus = (
                 self._calculate_power_balance_per_bus(state, power_applied_to_controllables)
             )
+
+            # Note that only the power balance of the electrical bus is checked!
             electrical_power_balance = power_balance_per_bus[ELECTRICITY_BUS]
             electrical_power_required_from_grid_builder = -1 * electrical_power_balance
             power_taken_from_grid_builder = grid_builder.supply_power(electrical_power_required_from_grid_builder)
