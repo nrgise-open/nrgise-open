@@ -1,4 +1,3 @@
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from nrgise import PowerContribution
 from nrgise.components import Battery, StorageWrapperABC
 

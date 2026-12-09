@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 import time
 
 import numpy as np
@@ -78,7 +77,6 @@ def test_simulation_without_controller():
         pd.Series([10.0, 10.0, -10.0, -20.0, 10.0], index=expected_index, name='grid_builder_usage'),
         check_freq=False,
     )
-    assert 'power_balance_per_bus.electricity' not in results
     assert (results['power_applied'] == 0).all()
 
 

@@ -1,4 +1,3 @@
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType

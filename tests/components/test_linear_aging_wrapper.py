@@ -1,4 +1,3 @@
-# Assisted-by: GitHub Copilot:GPT-6.1 Sol
 import numpy as np
 import pandas as pd
 import pytest
