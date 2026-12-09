@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

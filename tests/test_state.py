@@ -1,7 +1,7 @@
 import pandas as pd
 
+from nrgise.common.bulid_state import build_state
 from nrgise.common.constants import ELECTRICITY_BUS
-from nrgise.common.state import build_state
 from nrgise.components import Load, PowerProfile
 from nrgise.components.grid_builder.grid import Grid
 from nrgise.components.pv.pv import Pv

@@ -93,7 +93,7 @@ class StructuredActionBatchRun(BatchRun):
         energy_system = EnergySystem(pd.date_range('2021-01-01', periods=1, freq='h'))
         energy_system.add_components(DummyControllable(), Grid(label='grid'))
         action = DummyAction(electricity=parameters['power'], heat=0.0)
-        results = Simulation(energy_system, DummyActionController({'unit': action})).run()
+        results = Simulation(energy_system, DummyActionController({'dummy_component': action})).run()
         return results, {'parameters': parameters}
 
 
@@ -105,4 +105,4 @@ def test_batch_run_exports_structured_action_fields(tmp_path):
     batch_run.run()
     results = pd.read_csv(tmp_path / 'trajectories' / '0.csv')
     assert results['actions_requested.electricity'].tolist() == [-2.0]
-    assert results['actions_requested.mode'].tolist() == ['active']
+    assert results['actions_requested.heat'].tolist() == [0.0]

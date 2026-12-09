@@ -36,10 +36,10 @@ def test_generic_action_dispatches_alongside_scalar_action():
     energy_system.add_components(unit)
     energy_system.reset()
 
-    contributions, _, _ = energy_system.simulate_one_time_step({'battery': -10.0, 'unit': command})
+    contributions, _, _ = energy_system.simulate_one_time_step({'battery': -10.0, 'dummy_component': command})
 
     assert unit.received_action is command
-    assert contributions == {'battery': {'electricity': -10.0}, 'unit': {'electricity': -2.0, 'heat': 3.0}}
+    assert contributions == {'battery': {'electricity': -10.0}, 'dummy_component': {'electricity': -2.0, 'heat': 3.0}}
 
 
 # Assisted-by: GitHub Copilot:GPT-6.1 Sol

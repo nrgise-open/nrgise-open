@@ -3,8 +3,9 @@ from typing import Any, Dict, List, Optional, Type, TypeVar, cast
 import numpy as np
 import pandas as pd
 
+from nrgise.common.bulid_state import build_state
 from nrgise.common.helper import get_time_delta_seconds
-from nrgise.common.state import State, build_state
+from nrgise.common.state import State
 from nrgise.common.types import ControlAction, PowerContribution
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 from nrgise.components.capabilities.data_profile_mixin import DataProfileMixin
