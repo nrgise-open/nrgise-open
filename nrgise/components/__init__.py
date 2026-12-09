@@ -10,8 +10,14 @@ from nrgise.components.component_abc import ComponentABC
 from nrgise.components.grid_builder import Generator, Grid, GridBuilderABC
 from nrgise.components.load import Load
 from nrgise.components.power_profile import PowerProfile
+from nrgise.components.power_to_heat import PowerToHeat
 from nrgise.components.pv import Pv, PvCurtailable
-from nrgise.components.storage import AgingLinearCapacityWrapper, Battery, StorageABC, StorageWrapperABC
+from nrgise.components.storage import (
+    AgingLinearCapacityWrapper,
+    Battery,
+    StorageABC,
+    StorageWrapperABC,
+)
 
 __all__ = [
     "AgingLinearCapacityWrapper",
@@ -26,6 +32,7 @@ __all__ = [
     "GridBuilderABC",
     "Load",
     "PowerProfile",
+    "PowerToHeat",
     "PublishesStateMixin",
     "Pv",
     "PvCurtailable",

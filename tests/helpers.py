@@ -1,10 +1,55 @@
+from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
 import pandas as pd
 
 from nrgise import EnergySystem
+from nrgise.common.constants import ELECTRICITY_BUS
 from nrgise.common.state import State
-from nrgise.components import Battery, ChargePoint, Grid, PowerProfile
+from nrgise.common.types import ControlAction, PowerContribution
+from nrgise.components import Battery, ChargePoint, ControllableMixin, Grid, PowerProfile
+from nrgise.controllers import ControllerABC
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+@dataclass
+class DummyAction:
+    electricity: float
+    heat: float
+    details: dict = field(default_factory=dict)
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class DummyControllable(ControllableMixin[DummyAction]):
+    """Test routing and recording independently of a device's physics."""
+
+    def __init__(self, mutate_action: bool = False):
+        self.mutate_action = mutate_action
+        self.received_action: Optional[DummyAction] = None
+
+    @property
+    def label(self) -> str:
+        return 'dummy_component'
+
+    def reset(self) -> None:
+        self.received_action = None
+
+    def apply_action(self, action: DummyAction) -> PowerContribution:
+        self.received_action = action
+        contribution = {'electricity': action.electricity, 'heat': action.heat}
+        if self.mutate_action:
+            action.electricity = 0.0
+            action.details['values'].append(99)
+        return contribution
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+class DummyActionController(ControllerABC):
+    def __init__(self, actions: ControlAction):
+        self.actions = actions
+
+    def get_action(self, state: State) -> tuple[ControlAction, None]:  # noqa: ARG002
+        return self.actions, None
 
 
 def build_profile_data(
@@ -67,6 +112,12 @@ def build_energy_system_with_multiple_empty_batteries(data: pd.DataFrame) -> Ene
     return energy_system
 
 
+def build_empty_energy_system(data: pd.DataFrame) -> EnergySystem:
+    energy_system = EnergySystem(time_index=pd.DatetimeIndex(data.index))
+    energy_system.add_components(Grid(label='grid'))
+    return energy_system
+
+
 def build_energy_system_without_controllables(data: pd.DataFrame) -> EnergySystem:
     energy_system = EnergySystem(time_index=pd.DatetimeIndex(data.index))
     load = PowerProfile(label='load', power_profile=data['demand_el'])
@@ -98,15 +149,21 @@ def build_energy_system_with_charge_point(
 
 
 def build_test_state(
-        uncontrolled_power_balance: float = 0,
+        uncontrolled_power_balance_per_bus: Optional[dict[str, float]] = None,
         time_step: int = 0,
         components_states: Optional[dict] = None,
-        uncontrolled_power_contribution_per_component: Optional[dict[str, float]] = None,
+        uncontrolled_power_contribution_per_component_and_bus: Optional[dict[str, dict[str, float]]] = None,
 ) -> State:
     return State(
         time_step=time_step,
-        uncontrolled_power_balance=uncontrolled_power_balance,
-        uncontrolled_power_contribution_per_component=uncontrolled_power_contribution_per_component or {},
+        uncontrolled_power_balance_per_bus=(
+            uncontrolled_power_balance_per_bus or {ELECTRICITY_BUS: 0.0}
+        ),
+        uncontrolled_power_contribution_per_component_and_bus=(
+            uncontrolled_power_contribution_per_component_and_bus
+            if uncontrolled_power_contribution_per_component_and_bus is not None
+            else {}
+        ),
         components_states=components_states or {},
         date_time=pd.Timestamp('2024-01-01'),
     )

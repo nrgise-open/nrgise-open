@@ -1,40 +1,37 @@
 from abc import ABC, abstractmethod
+from typing import Generic, TypeVar
 
+from nrgise.common.types import PowerContribution
 from nrgise.components.component_abc import ComponentABC
 
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+ActionT = TypeVar('ActionT', contravariant=True)
 
-class ControllableMixin(ComponentABC, ABC):
+
+class ControllableMixin(ComponentABC, Generic[ActionT], ABC):
     """
-    Controllable components can receive requested power contributions from a `ControllerABC`.
-    Note that the number of controllables in an `EnergySystem` must match the number of actions returned by the
-    *Controller*. The action of the controller is a dict and the key
-    must match the label of the controllable component. The matching is done by
-    the `EnergySystem`. This way routing of actions is ensured when multiple
-    controllables are present.
+    Receive component-specific commands from a `ControllerABC`.
+
+    `ActionT` defines the component's command type, such as a float or a dataclass.
+    The controller returns one command for each controllable, keyed by its label.
+    The `EnergySystem` routes commands without interpreting their contents.
     """
 
     @abstractmethod
-    def set_power_contribution(self, power: float) -> float:
+    def apply_action(self, action: ActionT) -> PowerContribution:
         """
-        Apply the requested power contribution (kW) for the current time step.
+        Apply an action for the current time step and update internal state.
 
-        Positive values add power to the energy system's power balance, while
-        negative values consume power.
-
-        The component should apply the requested power subject to its physical constraints
-        and update its internal state accordingly. For example, a battery should
-        update its state of charge based on the power actually charged or discharged.
-
-        The method returns the power that was actually applied, which may differ
-        from the requested value due to constraints such as state of charge, power
-        limits, or efficiency losses.
+        The component defines and validates the actions meaning and enforces
+        its physical constraints. The returned powers describe the actual
+        interaction with the buses, not necessarily the requested command.
 
         Args:
-            power: The requested power contribution (kW) requested by the controller.
+            action: Component-specific command. Its units and interpretation
+                are defined by the receiving component.
 
         Returns:
-            The actual power contribution (kW) applied by the component during
-                the time step. This may differ from the requested value if the
-                requested power cannot be realized (e.g., requesting discharge from
-                an empty battery).
+            Actual power contribution per bus in kW. Positive values supply a bus;
+            negative values consume power from it. The component determines
+            which buses receive contributions.
         """

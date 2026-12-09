@@ -1,4 +1,6 @@
-from typing import List
+from dataclasses import fields, is_dataclass
+from enum import Enum
+from typing import List, Mapping
 
 import numpy as np
 import pandas as pd
@@ -45,6 +47,42 @@ def flatten_dict(d: dict, parent_key: str = '', sep: str = '.') -> dict:
         else:
             flattened[new_key] = v
     return flattened
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+def action_to_result(action: object, path: str) -> object:
+    """Copy action fields into plain result values without interpreting them.
+
+    Dataclasses and string-keyed mappings become dictionaries. Enums use their
+    values, NumPy scalars become Python scalars, and lists/tuples become lists.
+    Other leaves must be numbers, strings, booleans or None. Error paths identify
+    the unsupported command field. Commands must not contain reference cycles.
+    """
+    if isinstance(action, Enum):
+        return action_to_result(action.value, path)
+    if isinstance(action, np.floating):
+        return float(action)
+    if isinstance(action, np.generic):
+        value = action.item()
+        if not isinstance(value, np.generic):
+            return action_to_result(value, path)
+    if action is None or isinstance(action, (str, bool, int, float)):
+        return action
+    if is_dataclass(action) and not isinstance(action, type):
+        return {
+            field.name: action_to_result(getattr(action, field.name), f'{path}.{field.name}')
+            for field in fields(action)
+        }
+    if isinstance(action, Mapping):
+        result = {}
+        for key, value in action.items():
+            if not isinstance(key, str):
+                raise TypeError(f'{path}: action result mappings require string keys.')
+            result[key] = action_to_result(value, f'{path}.{key}')
+        return result
+    if isinstance(action, (list, tuple)):
+        return [action_to_result(value, f'{path}[{index}]') for index, value in enumerate(action)]
+    raise TypeError(f'{path}: unsupported action result type {type(action).__name__}.')
 
 
 def duplicate_data(data: GenericSequence, num_duplicates: int) -> GenericSequence:
