@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from nrgise import EnergySystem, Simulation
-from nrgise.components import Load, Grid, Pv
+from nrgise.components import Grid, Load, Pv
 from nrgise.tools import get_component_electrical_powers_from_results, stretch_data_profile
 
 

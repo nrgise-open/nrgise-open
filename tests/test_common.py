@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from enum import Enum
-from types import MappingProxyType
 from typing import List
 
 import numpy as np

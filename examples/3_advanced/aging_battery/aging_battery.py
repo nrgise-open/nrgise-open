@@ -3,7 +3,7 @@ import os
 import pandas as pd
 
 from nrgise import EnergySystem, Simulation
-from nrgise.components import AgingLinearCapacityWrapper, Battery, Load, Grid
+from nrgise.components import AgingLinearCapacityWrapper, Battery, Grid, Load
 from nrgise.controllers import ProfileFollowerController
 
 
