@@ -113,98 +113,7 @@ jobs:
         shell: bash -el {0}
         run: pytest --cov=nrgise --cov-fail-under=80 --cov-report=term --cov-report=json:coverage.json
 
-  build-documentation:
-    name: Build Documentation
-    runs-on: ubuntu-latest
-    steps:
-      - *checkout_repo
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-          cache: pip
-
-      - name: Install project and documentation dependencies
-        run: python -m pip install --editable '.[dev]'
-
-      - name: Build documentation
-        run: mkdocs build --strict
-
-      - name: Upload GitHub Pages artifact
-        if: github.event_name == 'push' && github.ref_name == 'main'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy-documentation:
-    name: Deploy Documentation
-    if: github.event_name == 'push' && github.ref_name == 'main'
-    needs: [ruff_check, mypy_check, python-tests, build-documentation]
-    runs-on: ubuntu-latest
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
-  build-package:
-    name: Build Python Package
-    if: github.event_name == 'push' && github.ref_name == 'main'
-    needs: [ruff_check, mypy_check, python-tests]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-
-      - name: Install build tools
-        run: python -m pip install build twine
-
-      - name: Build package
-        run: python -m build
-
-      - name: Validate package
-        run: python -m twine check dist/*
-
-      - name: Upload package distributions
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-package-distributions
-          path: dist/
-
-  publish-package:
-    name: Publish Package to PyPI
-    needs: [build-package, create-release-tag]
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/p/nrgise
-    permissions:
-      id-token: write
-    steps:
-      - name: Download package distributions
-        uses: actions/download-artifact@v4
-        with:
-          name: python-package-distributions
-          path: dist/
-
-      - name: Publish package to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
 
   release:
     name: Update Changelog
@@ -240,7 +149,7 @@ jobs:
   create-release-tag:
     name: Create Release Tag
     if: github.event_name == 'push' && github.ref_name == 'main'
-    needs: [ruff_check, mypy_check, python-tests, build-documentation, build-package]
+    needs: [ruff_check, mypy_check, python-tests]
     runs-on: ubuntu-latest
     permissions:
       contents: write
