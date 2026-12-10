@@ -186,13 +186,6 @@ class Simulation:
         else:
             result_power_applied = power_applied
 
-        # The electricity balance is already represented with the opposite sign by grid_builder_usage.
-        reported_power_balance_per_bus = {
-            bus: power
-            for bus, power in power_balance_per_bus.items()
-            if bus != ELECTRICITY_BUS
-        }
-
         return SimulationStepResult(
             # Includes State information
             time_step=state.time_step,
@@ -201,7 +194,7 @@ class Simulation:
             uncontrolled_power_contribution_per_component_and_bus=(
                 state.uncontrolled_power_contribution_per_component_and_bus
             ),
-            power_balance_per_bus=reported_power_balance_per_bus,
+            power_balance_per_bus=power_balance_per_bus.copy(),
             components_states=state.components_states,
             grid_builder_usage=power_taken_from_grid_builder,
             actions_requested=actions_requested,
