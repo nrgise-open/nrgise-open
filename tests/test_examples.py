@@ -29,6 +29,7 @@ EXAMPLES_DIRECTORY = REPOSITORY_ROOT / 'examples'
         ),
         pytest.param(Path('3_advanced/aging_battery/aging_battery.py'), id='aging-battery'),
         pytest.param(Path('3_advanced/fast_charger/fast_charger.py'), id='fast-charger'),
+        pytest.param(Path('3_advanced/heat_bus/heat_bus.py'), id='heat-bus'),
         pytest.param(Path('3_advanced/mpc/mpc_time_of_use.py'), id='mpc-time-of-use'),
     ],
 )
