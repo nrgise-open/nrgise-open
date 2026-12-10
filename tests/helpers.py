@@ -52,6 +52,11 @@ class DummyActionController(ControllerABC):
         return self.actions, None
 
 
+class DummyControllerMultipleControllables(ControllerABC):
+    def get_action(self, state):  # noqa ARG002
+        return {'battery': 0, 'battery2': 0, 'battery3': 0, 'battery4': 0}, None
+
+
 def build_profile_data(
         load_profile: Sequence[float],
         pv_profile: Sequence[float],
