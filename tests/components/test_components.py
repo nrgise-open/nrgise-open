@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from nrgise.common.constants import ELECTRICITY_BUS
 from nrgise.components import (
     Generator,
     Grid,
@@ -12,6 +13,7 @@ from nrgise.components import (
     Pv,
     PvCurtailable,
 )
+from nrgise.components.power_to_heat import PowerToHeat
 
 
 @pytest.mark.parametrize("component_class", [Pv, PowerProfile, Load])
@@ -26,7 +28,7 @@ def test_power_profile_component_returns_power_values(component_class, power_pro
         component = component_class(label='', power_profile=power_profile)
         for time_step in range(len(power_profile)):
             component.handle_time_step_update(time_step)
-            power_contribution = component.uncontrolled_power_contribution()
+            power_contribution = component.uncontrolled_power_contributions()[ELECTRICITY_BUS]
             assert power_contribution == expected[time_step]
 
 
@@ -36,7 +38,7 @@ def test_power_profile_component_reset(component_class):
         warnings.simplefilter("ignore")
         power_profile_component = component_class(label='', power_profile=[1, 2, 3])
         power_profile_component.reset()
-        assert power_profile_component.uncontrolled_power_contribution() == 1
+        assert power_profile_component.uncontrolled_power_contributions()[ELECTRICITY_BUS] == 1
 
 
 def test_pv_system_warns_when_negative_power_contribution():
@@ -70,10 +72,9 @@ def test_grid_capacity_limits():
 
 def test_controllable_pv_component():
     pv = PvCurtailable(label='pv', power_profile=np.array([100, 100, 100]))
-    assert pv.set_power_contribution(200) == 100
-    assert pv.set_power_contribution(-100) == 0
-    assert pv.set_power_contribution(50) == 50
-
+    assert pv.apply_action(200)[ELECTRICITY_BUS] == 100
+    assert pv.apply_action(-100)[ELECTRICITY_BUS] == 0
+    assert pv.apply_action(50)[ELECTRICITY_BUS] == 50
 
 def test_wrong_grid_generator_supply_feed_polarity():
     # Positive feed in
@@ -92,3 +93,22 @@ def test_power_profile_component_fails_when_passing_data_frame():
     with pytest.raises(Exception) as exception_info:
         PowerProfile(label='data', power_profile=data_profile)  # type: ignore
     assert exception_info.errisinstance(TypeError)
+
+
+@pytest.mark.parametrize(
+    ('cop', 'requested_heat', 'expected_electricity'),
+    [
+        (3.0, 6.0, -2.0),
+        (0.5, 1.0, -2.0),
+        (3.0, 0.0, 0.0),
+    ],
+)
+def test_action_requests_thermal_output(cop, requested_heat, expected_electricity):
+    component = PowerToHeat(label='power_to_heat', cop=cop)
+
+    power_bus_contributions = component.apply_action(requested_thermal_power=requested_heat)
+
+    assert power_bus_contributions == pytest.approx({
+        'electricity': expected_electricity,
+        'heat': requested_heat,
+    })

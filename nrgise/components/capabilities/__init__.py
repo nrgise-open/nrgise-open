@@ -1,4 +1,6 @@
-from nrgise.components.capabilities.contributes_to_power_balance_mixin import ContributesToPowerBalanceMixin
+from nrgise.components.capabilities.contributes_to_power_balance_mixin import (
+    ContributesToPowerBalanceMixin,
+)
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 from nrgise.components.capabilities.data_profile_mixin import DataProfileMixin
 from nrgise.components.capabilities.publishes_state_mixin import PublishesStateMixin

@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 
+from nrgise.common.types import PowerContribution
 from nrgise.components.component_abc import ComponentABC
 
 
@@ -28,9 +31,9 @@ class ContributesToPowerBalanceMixin(ComponentABC, ABC):
     """
 
     @abstractmethod
-    def uncontrolled_power_contribution(self) -> float:
+    def uncontrolled_power_contributions(self) -> PowerContribution:
         """
         Returns:
-            The uncontrollable power contribution in kW for the current time step.
+            The uncontrollable power contribution in kW per bus for the current time step.
         """
         pass

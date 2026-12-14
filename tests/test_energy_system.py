@@ -3,12 +3,15 @@ import pandas as pd
 import pytest
 
 from nrgise import (
+    ELECTRICITY_BUS,
     EnergySystem,
     Simulation,
 )
 from nrgise.components import Battery, ChargePoint, Generator, Grid, Load, Pv
 from nrgise.controllers import SelfConsumptionController
 from tests.helpers import (
+    DummyAction,
+    DummyControllable,
     build_dummy_data,
     build_energy_system_with_battery,
     build_energy_system_with_charge_point,
@@ -23,6 +26,32 @@ def test_controllable_components_setup():
     assert energy_system.controllable_components['battery2'] is energy_system.get_component_by_label('battery2')
     assert energy_system.controllable_components['battery3'] is energy_system.get_component_by_label('battery3')
     assert energy_system.controllable_components['battery4'] is energy_system.get_component_by_label('battery4')
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+def test_generic_action_dispatches_alongside_scalar_action():
+    energy_system = build_energy_system_with_battery(build_dummy_data())
+    unit = DummyControllable()
+    command = DummyAction(electricity=-2.0, heat=3.0)
+    energy_system.add_components(unit)
+    energy_system.reset()
+
+    contributions, _, _ = energy_system.simulate_one_time_step({'battery': -10.0, 'dummy_component': command})
+
+    assert unit.received_action is command
+    assert contributions == {'battery': {'electricity': -10.0}, 'dummy_component': {'electricity': -2.0, 'heat': 3.0}}
+
+
+# Assisted-by: GitHub Copilot:GPT-6.1 Sol
+def test_invalid_labels_are_rejected_before_applying_any_action():
+    energy_system = build_energy_system_with_battery(build_dummy_data())
+    unit = DummyControllable()
+    energy_system.add_components(unit)
+    energy_system.reset()
+
+    with pytest.raises(KeyError, match='unknown'):
+        energy_system.simulate_one_time_step({'unit': DummyAction(0.0, 0.0), 'unknown': 1.0})
+    assert unit.received_action is None
 
 
 def test_perform_action_dispatches_actions_to_components():
@@ -50,7 +79,10 @@ def test_perform_action_returns_dict(action, energy_system_builder):
     energy_system = energy_system_builder(build_dummy_data())
     energy_system.reset()
     power_contribution_per_controllable, _, _ = energy_system.simulate_one_time_step(action)
-    assert power_contribution_per_controllable == action
+    assert power_contribution_per_controllable == {
+        label: {ELECTRICITY_BUS: power}
+        for label, power in action.items()
+    }
 
 
 @pytest.mark.parametrize(
@@ -125,8 +157,8 @@ def test_time_in_sync_between_components():
     es.reset()
     _, next_state, _ = es.simulate_one_time_step({'battery': 0, 'cp': 0})
     assert next_state is not None
-    assert next_state.uncontrolled_power_contribution_per_component['load'] == -1
-    assert next_state.uncontrolled_power_contribution_per_component['pv'] == 1
+    assert next_state.uncontrolled_power_contribution_per_component_and_bus['load']['electricity'] == -1
+    assert next_state.uncontrolled_power_contribution_per_component_and_bus['pv']['electricity'] == 1
     assert next_state.components_states['cp']['ev_connected'] is True
 
 
@@ -135,8 +167,8 @@ def test_time_in_sync_in_initial_state():
                                       'soc_arrival': [0.1, np.nan, np.nan, np.nan]})
     es = build_energy_system_with_charge_point(charge_event_data)
     initial_state = es.reset()
-    assert initial_state.uncontrolled_power_contribution_per_component['load'] == 0
-    assert initial_state.uncontrolled_power_contribution_per_component['pv'] == 0
+    assert initial_state.uncontrolled_power_contribution_per_component_and_bus['load']['electricity'] == 0
+    assert initial_state.uncontrolled_power_contribution_per_component_and_bus['pv']['electricity'] == 0
     assert initial_state.components_states['cp']['ev_connected'] is True
 
 

@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Tuple
+from typing import Any, Tuple
 
 from nrgise.common.state import State
+from nrgise.common.types import ControlAction
 
 
 class ControllerABC(ABC):
@@ -10,19 +11,18 @@ class ControllerABC(ABC):
     """
 
     @abstractmethod
-    def get_action(self, state: State) -> Tuple[Dict[str, float], Any]:
+    def get_action(self, state: State) -> Tuple[ControlAction, Any]:
         """
-        Returns the action(s) to be taken by the *Component(s)* implementing `ControllableMixin` in the
-        EnergySystem. An action defines the amount of kW which *Component* implementing `ControllableMixin`
-        should contribute to the energy system in the current time step
-        (positive = contributing power to the energysystem;
-        negative = taking power).
+        Return one command per controllable component in the energy system.
+
+        Each component defines its command type and semantics. Commands may be
+        scalar setpoints or structured dataclasses. Components interpret their
+        commands and return the actual power contributions on the affected buses.
 
         Args:
             state: Current `State` of the EnergySystem
 
         Returns:
-            Mapping from label of the `ControllableMixin` to the amount of kW which
-                should be contributed (positive = discharging) in the current time step.
+            Mapping from component label to its command for the current time step.
             Additional controller information, which is available in simulation results for later analysis.
         """

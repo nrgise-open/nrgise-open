@@ -1,3 +1,5 @@
+from nrgise.common.constants import ELECTRICITY_BUS
+from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.storage.storage_abc import StorageABC
 
 
@@ -16,6 +18,7 @@ class Battery(StorageABC):
             When set to 0.95, 5% of the energy is considered lost when
             charging.
         efficiency_discharge: Defines the efficiency of the storage when discharging.
+        power_bus: Bus to which charging and discharging power is contributed.
     """
 
     def __init__(
@@ -27,6 +30,7 @@ class Battery(StorageABC):
             initial_soc: float = 0,
             efficiency_charge: float = 1,
             efficiency_discharge: float = 1,
+            power_bus: Bus = ELECTRICITY_BUS,
         ) -> None:
         self._label = label
         self.nom_power = nom_power
@@ -36,14 +40,23 @@ class Battery(StorageABC):
         self._soc = initial_soc
         self._efficiency_charge = efficiency_charge
         self._efficiency_discharge = efficiency_discharge
+        self._power_bus = power_bus
 
-    def set_power_contribution(self, power: float) -> float:
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
+    def apply_action(self, requested_power_contribution: float) -> PowerContribution:
         """
         Tries to apply requested power contribution (kW).
 
         1. Power limits are enforced.
         2. The state of charge is updated according to the applied power and the storage's capacity and efficiency.
         3. Power which was actually applied is returned.
+
+        Args:
+            requested_power_contribution: Signed power in kW. Positive
+                discharges the battery; negative charges it.
+
+        Returns:
+            Actual signed power contributed in kW.
 
         """
         capacity = self._capacity
@@ -52,7 +65,7 @@ class Battery(StorageABC):
         efficiency_discharge = self._efficiency_discharge
         time_delta_h = self._time_delta_seconds / 3600
 
-        power = super()._enforce_power_limit(power, self.nom_power)
+        power = super()._enforce_power_limit(requested_power_contribution, self.nom_power)
 
         if power > 0 and capacity != 0:  # Discharge
             virtual_soc = soc - 1 / efficiency_discharge * power * time_delta_h / capacity
@@ -72,7 +85,7 @@ class Battery(StorageABC):
         else:  # Edge Case: applies only if power or capacity are 0
             power = 0
 
-        return power
+        return {self._power_bus: power}
 
     def reset(self) -> None:
         """
@@ -120,6 +133,10 @@ class Battery(StorageABC):
     @property
     def soc(self) -> float:
         return self._soc
+
+    @property
+    def power_bus(self) -> Bus:
+        return self._power_bus
 
     @property
     def label(self) -> str:

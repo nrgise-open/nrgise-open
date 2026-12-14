@@ -1,0 +1,3 @@
+## Heat
+
+::: nrgise.components.PowerToHeat
