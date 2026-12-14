@@ -13,13 +13,10 @@ COP = 1.0
 
 
 class DummyHeatDemandController(ControllerABC):
-    def __init__(self, cop: float):
-        self._cop = cop
-
+    # Assisted-by: GitHub Copilot:GPT-6.1 Sol
     def get_action(self, state: State):
-        """Action equals the electricity demand needed to cover heat demand"""
         heat_demand = -state.uncontrolled_power_balance_per_bus['heat']
-        return {'power_to_heat': heat_demand / self._cop}, None
+        return {'power_to_heat': heat_demand}, None
 
 
 def read_data() -> pd.DataFrame:
@@ -41,7 +38,7 @@ def create_energy_system(data: pd.DataFrame) -> EnergySystem:
 
 
 def simulate_heat_bus(es: EnergySystem) -> pd.DataFrame:
-    controller = DummyHeatDemandController(cop=COP)
+    controller = DummyHeatDemandController()
     simulation = Simulation(energy_system=es, controller=controller)
     return simulation.run()
 
@@ -55,6 +52,7 @@ if __name__ == '__main__':
         'uncontrolled_power_balance_per_bus.electricity',
         'uncontrolled_power_balance_per_bus.heat',
         'power_applied.power_to_heat.heat',
+        'power_applied.power_to_heat.electricity',
         'power_balance_per_bus.heat',
         'grid_builder_usage',
     ]].head())

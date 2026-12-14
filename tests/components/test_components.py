@@ -13,6 +13,7 @@ from nrgise.components import (
     Pv,
     PvCurtailable,
 )
+from nrgise.components.power_to_heat import PowerToHeat
 
 
 @pytest.mark.parametrize("component_class", [Pv, PowerProfile, Load])
@@ -92,3 +93,22 @@ def test_power_profile_component_fails_when_passing_data_frame():
     with pytest.raises(Exception) as exception_info:
         PowerProfile(label='data', power_profile=data_profile)  # type: ignore
     assert exception_info.errisinstance(TypeError)
+
+
+@pytest.mark.parametrize(
+    ('cop', 'requested_heat', 'expected_electricity'),
+    [
+        (3.0, 6.0, -2.0),
+        (0.5, 1.0, -2.0),
+        (3.0, 0.0, 0.0),
+    ],
+)
+def test_action_requests_thermal_output(cop, requested_heat, expected_electricity):
+    component = PowerToHeat(label='power_to_heat', cop=cop)
+
+    power_bus_contributions = component.apply_action(requested_thermal_power=requested_heat)
+
+    assert power_bus_contributions == pytest.approx({
+        'electricity': expected_electricity,
+        'heat': requested_heat,
+    })

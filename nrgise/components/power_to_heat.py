@@ -1,4 +1,3 @@
-# Assisted-by: OpenCode:fhgenie-pro/gpt-5.6-sol
 from nrgise.common.constants import ELECTRICITY_BUS
 from nrgise.common.types import Bus, PowerContribution
 from nrgise.components.capabilities.controllable_mixin import ControllableMixin
@@ -6,11 +5,7 @@ from nrgise.components.capabilities.controllable_mixin import ControllableMixin
 
 # Assisted-by: GitHub Copilot:GPT-6.1 Sol
 class PowerToHeat(ControllableMixin[float]):
-    """Convert controlled electrical input power into thermal output power.
-
-    The control action is interpreted as the non-negative amount of electrical
-    power consumed by the component. The returned contribution is negative on
-    the electrical bus and positive on the heat bus.
+    """Supply requested thermal output power using electricity.
 
     Args:
         label: Unique identifier of the component.
@@ -23,7 +18,7 @@ class PowerToHeat(ControllableMixin[float]):
     def __init__(
             self,
             label: str,
-            cop: float = 0.5,
+            cop: float = 1,
             electricity_bus: Bus = ELECTRICITY_BUS,
             heat_bus: Bus = "heat",
     ) -> None:
@@ -38,20 +33,20 @@ class PowerToHeat(ControllableMixin[float]):
         self._heat_bus = heat_bus
 
     # Assisted-by: GitHub Copilot:GPT-6.1 Sol
-    def apply_action(self, requested_electrical_power: float) -> PowerContribution:
+    def apply_action(self, requested_thermal_power: float) -> PowerContribution:
         """
         Args:
-            requested_electrical_power: Non-negative electrical input power in kW.
+            requested_thermal_power: Non-negative thermal output power in kW.
 
         Returns:
             Negative electrical and positive thermal power contributions in kW.
         """
-        if requested_electrical_power < 0:
-            raise ValueError("Power-to-heat input power must not be negative.")
+        if requested_thermal_power < 0:
+            raise ValueError("Requested thermal power must not be negative.")
 
         return {
-            self._electricity_bus: -requested_electrical_power,
-            self._heat_bus: requested_electrical_power * self._cop,
+            self._electricity_bus: -requested_thermal_power / self._cop,
+            self._heat_bus: requested_thermal_power,
         }
 
     def reset(self) -> None:

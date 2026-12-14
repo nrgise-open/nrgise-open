@@ -106,7 +106,7 @@ class ElectricHeater(ControllableMixin[float], PublishesStateMixin):
 
 Add a controller by implementing the `ControllerABC` abstract base class and its `get_action(state)` method.
 
-During simulation, the controller receives the current `State` and returns one Action composed of
+During simulation, the controller receives the current `State` and returns one action composed of
 a subaction per controllable component.
 
 Whenever `get_action(state)` is called, it returns: 

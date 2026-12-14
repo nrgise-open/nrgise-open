@@ -1,6 +1,6 @@
 # Conventions
 
-- Power contributions on all buses use KW, energy quantities use kWh
+- Power contributions on all buses use kW, energy quantities use kWh
 - All units concerning money are in €
 - We follow the principle that: Power that "goes into" the local simulated energy system has positive values. Power that is "taken from" it has negative values. Examples:
     - The load profile usually contains negative values

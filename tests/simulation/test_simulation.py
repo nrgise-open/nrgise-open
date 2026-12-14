@@ -29,7 +29,7 @@ from tests.helpers import (
 # Assisted-by: GitHub Copilot:GPT-6.1 Sol
 class DummyPowerToHeatController(ControllerABC):
     def get_action(self, state):  # noqa: ARG002
-        return {'power_to_heat': 2.0}, None
+        return {'power_to_heat': 1.0}, None
 
 
 # Assisted-by: GitHub Copilot:GPT-6.1 Sol
@@ -51,7 +51,7 @@ def test_power_to_heat_balances_heat_bus_and_grid_usage():
     # Component consumes electricity to produce heat
     assert (results['power_applied.power_to_heat.heat'] == 1.0).all()
     assert (results['power_applied.power_to_heat.electricity'] == -2.0).all()
-    
+
     # Heat is only partly covered. No "GridBuilder" covers this.
     assert (results['power_balance_per_bus.heat'] == -1.0).all()
     # Electricity is also not covered. The GridBuilder balances automatically
