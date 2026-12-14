@@ -189,7 +189,7 @@ jobs:
 
   publish-package:
     name: Publish Package to PyPI
-    needs: build-package
+    needs: [build-package, create-release-tag]
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -236,4 +236,50 @@ jobs:
           version: ${{ steps.package_version.outputs.version }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  create-release-tag:
+    name: Create Release Tag
+    if: github.event_name == 'push' && github.ref_name == 'main'
+    needs: [ruff_check, mypy_check, python-tests, build-documentation, build-package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # Assisted-by: GitHub Copilot:MAI Code 2 Flash
+      - name: Create tag from pyproject.toml version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          version="$(python - <<'PY'
+          from pathlib import Path
+          import tomllib
+
+          pyproject = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          print(pyproject["project"]["version"])
+          PY
+          )"
+
+          tag="v${version}"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "Tag ${tag} already exists; skipping."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${tag}" -m "Release ${tag}"
+          git push origin "${tag}"
+          echo "Created and pushed tag ${tag}."
 
