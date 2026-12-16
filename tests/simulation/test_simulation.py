@@ -37,7 +37,7 @@ def test_power_to_heat_balances_heat_bus_and_grid_usage():
     time_index = pd.date_range('2021-01-01', periods=3, freq='h')
     energy_system = EnergySystem(time_index)
     energy_system.add_components(
-        PowerToHeat(label='power_to_heat', cop=0.5),
+        PowerToHeat(label='power_to_heat', nominal_electric_power=100, cop=0.5),
         Load(label='heat_load', power_profile=[-2.0, -2.0, -2.0], power_bus='heat'),
         Grid(label='grid'),
     )
@@ -65,7 +65,7 @@ def test_power_to_heat_reports_bus_absent_from_uncontrolled_state():
     time_index = pd.date_range('2021-01-01', periods=3, freq='h')
     energy_system = EnergySystem(time_index)
     energy_system.add_components(
-        PowerToHeat(label='power_to_heat', cop=0.5, heat_bus='second_heat'),
+        PowerToHeat(label='power_to_heat', nominal_electric_power=100,cop=0.5, heat_bus='second_heat'),
         Load(label='heat_load', power_profile=[-2.0, -2.0, -2.0], power_bus='heat'),
         Grid(label='grid'),
     )

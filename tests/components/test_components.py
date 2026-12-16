@@ -96,19 +96,28 @@ def test_power_profile_component_fails_when_passing_data_frame():
 
 
 @pytest.mark.parametrize(
-    ('cop', 'requested_heat', 'expected_electricity'),
+    ('nominal_electric_power', 'cop', 'requested_heat',
+     'expected_heat', 'expected_electricity'),
     [
-        (3.0, 6.0, -2.0),
-        (0.5, 1.0, -2.0),
-        (3.0, 0.0, 0.0),
+        (100.0, 1.0, 50.0,  50.0,  -50.0),
+        (100.0, 2.0, 150.0, 150.0, -75.0),
+        (100.0, 2.0, 250.0, 200.0, -100.0),
+        (100.0, 0.5, 80.0,  50.0,  -100.0),
+        (100.0, 3.0, 0.0,   0.0,   0.0),
     ],
 )
-def test_action_requests_thermal_output(cop, requested_heat, expected_electricity):
-    component = PowerToHeat(label='power_to_heat', cop=cop)
+def test_action_requests_thermal_output(
+    nominal_electric_power, cop, requested_heat,
+    expected_heat, expected_electricity,
+):
+    component = PowerToHeat(
+        label='power_to_heat',
+        nominal_electric_power=nominal_electric_power,
+        cop=cop)
 
     power_bus_contributions = component.apply_action(requested_thermal_power=requested_heat)
 
     assert power_bus_contributions == pytest.approx({
         'electricity': expected_electricity,
-        'heat': requested_heat,
+        'heat': expected_heat,
     })
