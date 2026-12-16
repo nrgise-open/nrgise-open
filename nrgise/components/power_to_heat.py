@@ -11,7 +11,7 @@ class PowerToHeat(ControllableMixin[float]):
         label: Unique identifier of the component.
         cop: Constant coefficient of performance, defined as thermal output
             power divided by electrical input power.
-        electric_heater_size: Maximum electrical input power in kW.
+        power_limit: Maximum electrical input power in kW.
         electricity_bus: Bus from which electrical power is consumed.
         heat_bus: Bus to which thermal power is supplied.
     """
@@ -19,13 +19,13 @@ class PowerToHeat(ControllableMixin[float]):
     def __init__(
             self,
             label: str,
-            nominal_electric_power: float,
+            power_limit: float,
             cop: float = 1,
             electricity_bus: Bus = ELECTRICITY_BUS,
             heat_bus: Bus = "heat",
     ) -> None:
-        if nominal_electric_power < 0:
-            raise ValueError("`nominal_electric_power` must be non-negative.")
+        if power_limit < 0:
+            raise ValueError("`power_limit` must be non-negative.")
         if cop <= 0:
             raise ValueError("`cop` must be greater than zero.")
         if electricity_bus == heat_bus:
@@ -33,7 +33,7 @@ class PowerToHeat(ControllableMixin[float]):
 
         self._label = label
         self._cop = cop
-        self._nominal_electric_power = nominal_electric_power
+        self._power_limit = power_limit
         self._electricity_bus = electricity_bus
         self._heat_bus = heat_bus
 
@@ -42,8 +42,8 @@ class PowerToHeat(ControllableMixin[float]):
         """
         Tries to apply the requested thermal power (kW).
 
-        1. The requested thermal power is converted to electrical input using the COP.
-        2. The electrical input is limited to the nominal electrical power.
+        1. The electrical input is limited to the power limit.
+        2. The requested thermal power is converted to electrical input using the COP.
         3. The actual electrical input and resulting thermal output are returned.
 
         Args:
@@ -58,7 +58,7 @@ class PowerToHeat(ControllableMixin[float]):
 
         actual_electric_power = min(
             requested_thermal_power / self._cop,
-            self._nominal_electric_power,
+            self._power_limit,
         )
         actual_thermal_power = actual_electric_power * self._cop
 
@@ -76,8 +76,8 @@ class PowerToHeat(ControllableMixin[float]):
         return self._label
 
     @property
-    def nominal_electric_power(self) -> float:
-        return self._nominal_electric_power
+    def power_limit(self) -> float:
+        return self._power_limit
 
     @property
     def cop(self) -> float:
