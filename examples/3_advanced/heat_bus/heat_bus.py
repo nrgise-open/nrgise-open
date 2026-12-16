@@ -9,6 +9,7 @@ from nrgise.controllers import ControllerABC
 
 # Illustrative constant thermal demand
 THERMAL_LOAD_KW = 150.0
+POWER_LIMIT = 100.0
 COP = 1.0
 
 
@@ -32,7 +33,7 @@ def create_energy_system(data: pd.DataFrame) -> EnergySystem:
     grid = Grid(label='grid')
     electrical_load = Load(label='load', power_profile=data['load'])
     thermal_load = Load(label='heat_load', power_profile=data['heat_load'], power_bus='heat')
-    power_to_heat = PowerToHeat(label='power_to_heat', cop=COP, heat_bus='heat')
+    power_to_heat = PowerToHeat(label='power_to_heat', power_limit=POWER_LIMIT, cop=COP, heat_bus='heat')
     es.add_components(grid, electrical_load, thermal_load, power_to_heat)
     return es
 
